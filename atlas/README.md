@@ -1,14 +1,14 @@
 # repo-dataset: how it works
 
-Mapped at 2026-11-11 from commit 84e1689 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit 588c86a by Atlas 1.28.0.
 
 ## What this is
 
 5 parts, mostly TypeScript (78 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 5 doors; CI, Deploy site to GitHub Pages, Publish, @mcptoolshop/repo-dataset and repo-dataset each reach 1 part, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.
 
-## What changed since 2026-10-01 (fdf8c06)
+## What changed since 2026-11-11 (84e1689)
 
-Nothing structural changed since 2026-10-01; 2 files changed content.
+Nothing structural changed since 2026-11-11; 2 files changed content.
 
 ## What comes in
 
