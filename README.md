@@ -11,6 +11,7 @@
   <a href="https://github.com/mcp-tool-shop-org/repo-dataset/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://www.npmjs.com/package/@mcptoolshop/repo-dataset"><img src="https://img.shields.io/npm/v/@mcptoolshop/repo-dataset" alt="npm"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/mcp-tool-shop-org/repo-dataset"><img src="https://api.scorecard.dev/projects/github.com/mcp-tool-shop-org/repo-dataset/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/17794"><img src="https://www.bestpractices.dev/projects/17794/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 ### Build training data from repos before you touch the trainer.
