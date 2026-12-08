@@ -9,16 +9,24 @@
       "externals": 0,
       "files": [
         {
-          "hash": "a856f677a40f6ea997c47a90818961ea7b0d728d2cd26e1e086450a2612e50e8",
+          "hash": "581d278b4449324b62a6c255c72e1fea88786cd260aa2aaa0282fa48eb8f1cff",
+          "path": ".github/dependabot.yml"
+        },
+        {
+          "hash": "7594cd46f4644a35f66b6c04fdf3afc3833be740f6c27a79ffc919578fe23b8f",
           "path": ".github/workflows/ci.yml"
         },
         {
-          "hash": "93dc62c74dfddae3a1dc3291b236a3e266cc0f9963100f2967357b3f3833b310",
+          "hash": "e1ece9d36866e9594981452498942f6ea71872b355c8477fbbcdfd49e70480c2",
           "path": ".github/workflows/pages.yml"
         },
         {
-          "hash": "2bc11a8c6f3f96631a65463136d82d363efe8a777cf2d0b67cdf285028f003f0",
+          "hash": "34965bfae682cfe540ddde907d289c3d38655edbf5727df7b31bfe28b3529e61",
           "path": ".github/workflows/publish.yml"
+        },
+        {
+          "hash": "977a3aa1b203c87d980116c7ba6f8780c3a0c243afab03d4b99307fab4a0a47c",
+          "path": ".github/workflows/scorecard.yml"
         }
       ],
       "globs": [
@@ -79,6 +87,10 @@
           "path": "CHANGELOG.md"
         },
         {
+          "hash": "92942102d3c6adcf77a1871565dfff67ff81d9b9cf170b7e06a1e601f75f6191",
+          "path": "CONTRIBUTING.md"
+        },
+        {
           "hash": "4ae0b5494a09da66c78b02c6b0a57c9c0f9448e1d33303818d5d1f41eded049a",
           "path": "HANDOFF.md"
         },
@@ -127,7 +139,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "edc8dcbba5a4d241a3fcfd2957bfe8c51fe2731db2de39ebaf5aeb0473055bc9",
+          "hash": "5949cbf44a2d3aa382bb54dd65c232262fe0d800e9d6e24e925cb726a02f3e1a",
           "path": "README.md"
         },
         {
@@ -143,7 +155,7 @@
           "path": "SCORECARD.md"
         },
         {
-          "hash": "263a1c6d5bc8dd2abdbc90ece2b98fd93a6f5d645877b305d0ab18c6c6b0e3a1",
+          "hash": "db4b5d31485f5fb5d72bf5bd0280890dbbd4901163acb2afbcaab80a7edd37f1",
           "path": "SECURITY.md"
         },
         {
@@ -163,11 +175,11 @@
           "path": "codecov.yml"
         },
         {
-          "hash": "6990b9335c44d28813fd0ffd380fb828e85dc51dfb655ae608ca027eb38d7411",
+          "hash": "409bf1829ed7642f533f2276fd20c3fed916d912f8fb245a19a19be3999c9f13",
           "path": "package-lock.json"
         },
         {
-          "hash": "18c1b02a6a1023e97e89d1918e248008f2c0c1b3b4db12a073e46473bfce7ef1",
+          "hash": "aafae8faef4d5e9a29251818d8e02e0daf78bb6ff9ebb5cb135e82d7750ddfd5",
           "path": "package.json"
         },
         {
@@ -530,19 +542,19 @@
             {
               "in": "cmdVisualValidate",
               "kind": "catch",
-              "line": 527
+              "line": 535
             },
             {
               "in": "cmdMerge",
               "kind": "catch",
-              "line": 629
+              "line": 639
             },
             {
               "kind": "catch",
-              "line": 914
+              "line": 933
             }
           ],
-          "hash": "199fadcdff4c16b14fe92cf2d4b3addd39e0d53911062b528d1ceae2fa38ba1f",
+          "hash": "2eddbe75f5508a9d8fc4784c5a10da5239ceeada27110fce672fbdb353898d31",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/errors.ts",
@@ -576,7 +588,7 @@
                       }
                     }
                   ],
-                  "line": 757,
+                  "line": 767,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -584,7 +596,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 758,
+                  "line": 768,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -592,7 +604,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 764,
+                  "line": 774,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -600,7 +612,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 765,
+                  "line": 775,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -608,7 +620,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 772,
+                  "line": 782,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -699,35 +711,35 @@
                       }
                     },
                     {
-                      "line": 37,
+                      "line": 49,
                       "name": "estimateTokens",
                       "target": {
                         "file": "src/pipeline/tokens.ts"
                       }
                     },
                     {
-                      "line": 50,
+                      "line": 62,
                       "name": "validateDistribution",
                       "target": {
                         "file": "src/validate/distribution.ts"
                       }
                     },
                     {
-                      "line": 53,
+                      "line": 65,
                       "name": "validateContent",
                       "target": {
                         "file": "src/validate/content.ts"
                       }
                     },
                     {
-                      "line": 56,
+                      "line": 68,
                       "name": "validateContamination",
                       "target": {
                         "file": "src/validate/contamination.ts"
                       }
                     },
                     {
-                      "line": 60,
+                      "line": 72,
                       "name": "computeScore",
                       "target": {
                         "file": "src/validate/scoring.ts"
@@ -756,7 +768,7 @@
                   }
                 },
                 {
-                  "line": 757,
+                  "line": 767,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -764,7 +776,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 758,
+                  "line": 768,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -772,7 +784,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 764,
+                  "line": 774,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -780,7 +792,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 765,
+                  "line": 775,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -788,7 +800,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 772,
+                  "line": 782,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -826,7 +838,7 @@
             {
               "calls": [
                 {
-                  "line": 580,
+                  "line": 590,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -834,7 +846,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 581,
+                  "line": 591,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -857,7 +869,7 @@
             {
               "calls": [
                 {
-                  "line": 580,
+                  "line": 590,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -865,7 +877,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 581,
+                  "line": 591,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -888,14 +900,14 @@
             {
               "calls": [
                 {
-                  "line": 580,
+                  "line": 590,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
                   }
                 },
                 {
-                  "line": 581,
+                  "line": 591,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -910,35 +922,35 @@
             {
               "calls": [
                 {
-                  "line": 757,
+                  "line": 767,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 758,
+                  "line": 768,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 764,
+                  "line": 774,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 765,
+                  "line": 775,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 772,
+                  "line": 782,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -959,7 +971,7 @@
             "isVendored",
             "shouldInclude"
           ],
-          "hash": "fbd7f285eb8695dec82792fe6d3b6c5e0da530f00cd8f6a9e90ce10bedbc1098",
+          "hash": "701999518ac1d9d9760a880176b38a2ef91fb8f3467025247ed577f860aa4fc2",
           "path": "src/discovery/filters.ts"
         },
         {
@@ -1315,7 +1327,7 @@
             "assessTrainability",
             "getAutoBalanceConfig"
           ],
-          "hash": "c899b73ee97b89e361f6ca67e3b7dace563ef5e9b2016f65338a3eb71bf891a9",
+          "hash": "86d18be53ab5c03101d9235992fd4743fcf62b8f95545b285d51a92c8e6ac5e2",
           "importsFiles": [
             "src/types.ts"
           ],
@@ -1325,7 +1337,7 @@
           "exports": [
             "chunkText"
           ],
-          "hash": "fec1b3df1cfffd9c84ca7b7878deda45f4270ca001625e5badd4fbf327bffa66",
+          "hash": "91f47904b171d8949de47448818301987e9c167590fc208c6983651e2c94e494",
           "importsFiles": [
             "src/pipeline/tokens.ts"
           ],
@@ -1369,15 +1381,15 @@
             {
               "in": "runPipeline",
               "kind": "throw",
-              "line": 198
+              "line": 202
             },
             {
               "in": "inspectPipeline",
               "kind": "catch",
-              "line": 278
+              "line": 282
             }
           ],
-          "hash": "16712e56837d8d77153c2cea3a6a54d345e4c79494c4a1cf072b38b91733e9aa",
+          "hash": "c801b46d66abafd8d0bfaa2877b39e66c75734b8eb1fdebc1a5b7f423d27437d",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/discovery/scanner.ts",
@@ -1467,35 +1479,35 @@
             {
               "calls": [
                 {
-                  "line": 239,
+                  "line": 243,
                   "name": "scanRepo",
                   "target": {
                     "file": "src/discovery/scanner.ts"
                   }
                 },
                 {
-                  "line": 240,
+                  "line": 244,
                   "name": "getHeadSha",
                   "target": {
                     "file": "src/discovery/git.ts"
                   }
                 },
                 {
-                  "line": 241,
+                  "line": 245,
                   "name": "getExtractors",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 262,
+                  "line": 266,
                   "name": "passesQuality",
                   "target": {
                     "file": "src/pipeline/quality.ts"
                   }
                 },
                 {
-                  "line": 263,
+                  "line": 267,
                   "name": "isDuplicate",
                   "receiver": "Deduplicator",
                   "target": {
@@ -1503,7 +1515,7 @@
                   }
                 },
                 {
-                  "line": 290,
+                  "line": 294,
                   "name": "getStats",
                   "receiver": "Deduplicator",
                   "target": {
@@ -1511,14 +1523,14 @@
                   }
                 },
                 {
-                  "line": 300,
+                  "line": 304,
                   "name": "applyBalance",
                   "target": {
                     "file": "src/pipeline/balance.ts"
                   }
                 },
                 {
-                  "line": 307,
+                  "line": 311,
                   "name": "assessTrainability",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -1536,7 +1548,7 @@
           "exports": [
             "estimateTokens"
           ],
-          "hash": "1b5068d7f0396aaf1422360e9599feee3670f0935364b7de6e7c49997af1b593",
+          "hash": "40ac1377d5e372de0a28768c9e483691d70e2aad52741954e3af700021f26011",
           "path": "src/pipeline/tokens.ts"
         },
         {
@@ -1840,6 +1852,65 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "801037e0c43190933225281138e362771db32d7d39108ff9d0413a1e4cbe0094",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "default"
+                }
+              ],
+              "purl": "pkg:npm/fast-check",
+              "specifier": "fast-check",
+              "typeOnly": false
+            }
+          ],
+          "importOrder": [
+            "src/pipeline/tokens.ts",
+            "src/pipeline/chunker.ts",
+            "src/discovery/filters.ts",
+            "src/pipeline/dedup.ts",
+            "src/pipeline/balance.ts",
+            "src/formatters/registry.ts",
+            "src/validate/distribution.ts",
+            "src/validate/content.ts",
+            "src/validate/contamination.ts",
+            "src/validate/scoring.ts",
+            "src/validate/structural.ts",
+            "src/validate/report.ts",
+            "src/visual/image.ts",
+            "src/visual/scanner.ts",
+            "src/types.ts"
+          ],
+          "importsFiles": [
+            "src/discovery/filters.ts",
+            "src/formatters/registry.ts",
+            "src/pipeline/balance.ts",
+            "src/pipeline/chunker.ts",
+            "src/pipeline/dedup.ts",
+            "src/pipeline/tokens.ts",
+            "src/types.ts",
+            "src/validate/contamination.ts",
+            "src/validate/content.ts",
+            "src/validate/distribution.ts",
+            "src/validate/report.ts",
+            "src/validate/scoring.ts",
+            "src/validate/structural.ts",
+            "src/visual/image.ts",
+            "src/visual/scanner.ts"
+          ],
+          "packages": [
+            {
+              "manifest": "package.json",
+              "purl": "pkg:npm/fast-check"
+            }
+          ],
+          "path": "src/tests/fuzz.test.ts",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "7dc35308da76eeefd632274a524547c0beb8172cbeee65728caa3222a03f5fd5",
           "importsFiles": [
             "src/discovery/git.ts",
@@ -2078,7 +2149,7 @@
           "exports": [
             "validateDistribution"
           ],
-          "hash": "072f04e032d0dba2146c5a59465f435fd62f86b0f289be4a5907aa498011428b",
+          "hash": "984062551de9283927fc92a6a6993aaa6ad0d2a0a8c26dce6ec4d57d81678e87",
           "importsFiles": [
             "src/pipeline/tokens.ts"
           ],
@@ -2094,10 +2165,10 @@
             {
               "in": "runValidation",
               "kind": "catch",
-              "line": 44
+              "line": 56
             }
           ],
-          "hash": "0249df8a06a921e98b4a6ce1fdae2755983fcf790fded1107cb8656d32a7d66b",
+          "hash": "d3c42b0dea461b159edcb37acf3fc9d5b83e2a96a7110bc73d3a0eb0c12593b5",
           "importsFiles": [
             "src/pipeline/tokens.ts",
             "src/validate/contamination.ts",
@@ -2118,35 +2189,35 @@
                   }
                 },
                 {
-                  "line": 37,
+                  "line": 49,
                   "name": "estimateTokens",
                   "target": {
                     "file": "src/pipeline/tokens.ts"
                   }
                 },
                 {
-                  "line": 50,
+                  "line": 62,
                   "name": "validateDistribution",
                   "target": {
                     "file": "src/validate/distribution.ts"
                   }
                 },
                 {
-                  "line": 53,
+                  "line": 65,
                   "name": "validateContent",
                   "target": {
                     "file": "src/validate/content.ts"
                   }
                 },
                 {
-                  "line": 56,
+                  "line": 68,
                   "name": "validateContamination",
                   "target": {
                     "file": "src/validate/contamination.ts"
                   }
                 },
                 {
-                  "line": 60,
+                  "line": 72,
                   "name": "computeScore",
                   "target": {
                     "file": "src/validate/scoring.ts"
@@ -2187,10 +2258,10 @@
             {
               "in": "validateStructural",
               "kind": "catch",
-              "line": 47
+              "line": 51
             }
           ],
-          "hash": "aff9ee15d374fca63d51ea31d764d84bb1065ce9679a6c76af5a34aa396e3b53",
+          "hash": "d26df0ce1c8533d539e01a0c494693267ef1362d19c8ecfc05eedd9004539035",
           "path": "src/validate/structural.ts"
         },
         {
@@ -2244,7 +2315,7 @@
               "line": 206
             }
           ],
-          "hash": "393a196b9c3a413046841e6406960835473fd80f92ae75dd3956cba8b5c3ae44",
+          "hash": "db702ee14cbf8ebf74edb485a0575d9a7fb8a8aa96a8ce6a2476efa5b990f5cf",
           "path": "src/visual/image.ts"
         },
         {
@@ -2386,6 +2457,7 @@
         },
         {
           "exports": [
+            "isInsideRepo",
             "scanVisualRepo"
           ],
           "failurePaths": [
@@ -2402,30 +2474,30 @@
             {
               "in": "loadRecords",
               "kind": "catch",
-              "line": 158
+              "line": 163
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 227
+              "line": 247
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 269
+              "line": 300
             },
             {
               "in": "scanCanonDocs",
               "kind": "catch",
-              "line": 282
+              "line": 313
             },
             {
               "in": "scanCanonDocs",
               "kind": "catch",
-              "line": 296
+              "line": 327
             }
           ],
-          "hash": "dcf284e921c4a5d1cc890fcbca915bd3d7c08b83a021dd255be7361ef6990e43",
+          "hash": "2e5c329aeb4c7cf9299e13d31bb525b2653c0179772ad25c5e7741f0a8be5357",
           "importsFiles": [
             "src/types.ts",
             "src/visual/image.ts"
@@ -2489,7 +2561,7 @@
       "testRunners": [
         "node --test"
       ],
-      "testedBy": 32,
+      "testedBy": 33,
       "unresolvedSites": 0
     }
   ],
@@ -2519,7 +2591,39 @@
           "programs": [
             "npm"
           ],
-          "step": "4"
+          "step": "Dependency audit (root)"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "Dependency audit (site)"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "Typecheck"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "7"
+        },
+        {
+          "dir": "",
+          "job": "test",
+          "programs": [
+            "npm"
+          ],
+          "step": "Pack check"
         },
         {
           "dir": "",
@@ -2595,7 +2699,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 76
+          "files": 77
         }
       ],
       "readers": [],
@@ -2695,7 +2799,7 @@
       "shellMissed": [
         {
           "base": "src/tests/",
-          "files": 19,
+          "files": 20,
           "platform": "linux",
           "tests": true,
           "twoStars": true
@@ -2709,7 +2813,7 @@
           "job": "test",
           "junit": true,
           "runner": "node --test",
-          "step": "4",
+          "step": "7",
           "through": [
             "npm run verify",
             "npm test"
@@ -2726,6 +2830,7 @@
             ".github/workflows/**",
             "atlas/**",
             "codecov.yml",
+            "package-lock.json",
             "package.json",
             "site/astro.config.mjs",
             "site/package-lock.json",
@@ -2896,9 +3001,11 @@
           "dir": "",
           "job": "publish",
           "programs": [
+            "echo",
+            "node",
             "npm"
           ],
-          "step": "2"
+          "step": "Verify bundled npm supports OIDC trusted publishing (>= 11.5.1)"
         },
         {
           "dir": "",
@@ -2923,6 +3030,22 @@
             "npm"
           ],
           "step": "5"
+        },
+        {
+          "dir": "",
+          "job": "publish",
+          "programs": [
+            "npm"
+          ],
+          "step": "6"
+        },
+        {
+          "dir": "",
+          "job": "publish",
+          "programs": [
+            "npm"
+          ],
+          "step": "Publish to npm with Sigstore provenance"
         }
       ],
       "elsewhere": [],
@@ -2947,13 +3070,13 @@
             {
               "ranges": [
                 {
-                  "from": "22",
-                  "range": ">=22.0.0 <23.0.0-0"
+                  "from": "24",
+                  "range": ">=24.0.0 <25.0.0-0"
                 }
               ],
               "step": "1",
               "uses": "actions/setup-node",
-              "version": "22"
+              "version": "24"
             }
           ]
         }
@@ -2970,7 +3093,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 76
+          "files": 77
         }
       ],
       "readers": [],
@@ -3056,9 +3179,7 @@
         }
       ],
       "runsCount": 15,
-      "secrets": [
-        "NPM_TOKEN"
-      ],
+      "secrets": [],
       "sends": {
         "deploysPages": false,
         "dispatchesTo": [],
@@ -3081,7 +3202,7 @@
       "shellMissed": [
         {
           "base": "src/tests/",
-          "files": 19,
+          "files": 20,
           "platform": "linux",
           "tests": true,
           "twoStars": true
@@ -3093,7 +3214,7 @@
           "files": 14,
           "job": "publish",
           "runner": "node --test",
-          "step": "3",
+          "step": "5",
           "through": [
             "npm run verify",
             "npm test"
@@ -3111,6 +3232,75 @@
       "uses": [
         "actions/checkout",
         "actions/setup-node"
+      ],
+      "usesWorkflowToken": false
+    },
+    {
+      "checksCount": 0,
+      "commands": [],
+      "elsewhere": [],
+      "file": ".github/workflows/scorecard.yml",
+      "jobs": [
+        {
+          "basis": "declared",
+          "name": "analysis",
+          "runsOn": [
+            {
+              "labels": [
+                "ubuntu-latest"
+              ],
+              "platform": {
+                "cpu": "x64",
+                "libc": "glibc",
+                "os": "linux"
+              }
+            }
+          ]
+        }
+      ],
+      "landings": [],
+      "mentions": [],
+      "name": "OpenSSF Scorecard",
+      "permissions": [
+        "actions:read",
+        "contents:read",
+        "id-token:write",
+        "security-events:write"
+      ],
+      "pushes": false,
+      "reach": [],
+      "readers": [],
+      "runs": [],
+      "runsCount": 0,
+      "secrets": [],
+      "sends": {
+        "deploysPages": false,
+        "dispatchesTo": [],
+        "opensIssues": false,
+        "opensIssuesOnFailure": false,
+        "opensPullRequests": false,
+        "publishes": false,
+        "publishesTo": [],
+        "releases": false
+      },
+      "stages": [],
+      "triggers": [
+        {
+          "event": "branch_protection_rule"
+        },
+        {
+          "cron": "47 12 * * 4",
+          "event": "schedule"
+        },
+        {
+          "event": "workflow_dispatch"
+        }
+      ],
+      "uses": [
+        "actions/checkout",
+        "actions/upload-artifact",
+        "github/codeql-action/upload-sarif",
+        "ossf/scorecard-action"
       ],
       "usesWorkflowToken": false
     },
@@ -3206,8 +3396,8 @@
   "edges": [],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "588c86a9e262fd24c2e37861dccd200ce204a66c",
-    "tracked": 136
+    "commit": "f296bb6c11a6365289b5c0f3409e5646d8faa1fb",
+    "tracked": 140
   },
   "landings": [
     {
@@ -3266,6 +3456,17 @@
         }
       ],
       "target": "package.json",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "CONTRIBUTING.md",
+          "call": "--prefix",
+          "confidence": "text"
+        }
+      ],
+      "target": "site",
       "writers": []
     },
     {
@@ -3397,6 +3598,16 @@
       "field": "devDependencies",
       "kind": "registry",
       "manifest": "package.json",
+      "name": "fast-check",
+      "purl": "pkg:npm/fast-check",
+      "range": "^4.11.0",
+      "version": "4.11.0",
+      "versionFrom": "package-lock.json"
+    },
+    {
+      "field": "devDependencies",
+      "kind": "registry",
+      "manifest": "package.json",
       "name": "typescript",
       "purl": "pkg:npm/typescript",
       "range": "^5.7.0",
@@ -3470,7 +3681,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 49,
+  "testFiles": 50,
   "testsNotRun": [
     "src/tests/balance.test.ts",
     "src/tests/chunker.test.ts",
@@ -3481,6 +3692,7 @@
     "src/tests/filters.test.ts",
     "src/tests/fim.test.ts",
     "src/tests/formatters.test.ts",
+    "src/tests/fuzz.test.ts",
     "src/tests/git.test.ts",
     "src/tests/imports.test.ts",
     "src/tests/languages.test.ts",

@@ -123,24 +123,27 @@ export async function runPipeline(config: PipelineConfig): Promise<PipelineResul
     trainability = assessTrainability(allPairs, {}, {});
 
     // Compute stats without balance
-    const buckets: Record<string, ExtractedPair[]> = {};
+    const buckets = new Map<string, ExtractedPair[]>();
     for (const p of allPairs) {
       const src = p.metadata.source;
-      if (!buckets[src]) buckets[src] = [];
-      buckets[src].push(p);
+      const existing = buckets.get(src);
+      if (existing) existing.push(p);
+      else buckets.set(src, [p]);
     }
-    for (const [src, bucket] of Object.entries(buckets)) {
+    const byExtractorEntries: Array<[string, SourceStats]> = [];
+    for (const [src, bucket] of buckets) {
       const tokens = bucket.reduce((sum, p) => sum + p.metadata.tokens, 0);
       const avgQuality = bucket.length > 0
         ? bucket.reduce((sum, p) => sum + p.metadata.quality_score, 0) / bucket.length
         : 0;
-      byExtractor[src] = {
+      byExtractorEntries.push([src, {
         pairs: bucket.length,
         tokens,
         pct: allPairs.length > 0 ? Math.round((bucket.length / allPairs.length) * 100) : 0,
         avgQuality: Math.round(avgQuality * 100) / 100,
-      };
+      }]);
     }
+    byExtractor = Object.fromEntries(byExtractorEntries);
 
     // Generate warnings for unbalanced output
     for (const [src, stats] of Object.entries(byExtractor)) {
@@ -167,15 +170,16 @@ export async function runPipeline(config: PipelineConfig): Promise<PipelineResul
   });
 
   let totalTokens = 0;
-  const signalTypeCounts: Record<string, number> = {};
+  const signalTypeCountsMap = new Map<string, number>();
 
   for (const pair of finalPairs) {
     const line = formatter.formatPair(pair);
     stream.write(line + "\n");
     totalTokens += pair.metadata.tokens;
     const st = pair.metadata.signal_type;
-    signalTypeCounts[st] = (signalTypeCounts[st] || 0) + 1;
+    signalTypeCountsMap.set(st, (signalTypeCountsMap.get(st) ?? 0) + 1);
   }
+  const signalTypeCounts: Record<string, number> = Object.fromEntries(signalTypeCountsMap);
 
   await new Promise<void>((resolve, reject) => {
     stream.end(() => resolve());
@@ -306,24 +310,27 @@ export async function inspectPipeline(config: PipelineConfig): Promise<PipelineR
     finalPairs = allPairs;
     trainability = assessTrainability(allPairs, {}, {});
 
-    const buckets: Record<string, ExtractedPair[]> = {};
+    const buckets = new Map<string, ExtractedPair[]>();
     for (const p of allPairs) {
       const src = p.metadata.source;
-      if (!buckets[src]) buckets[src] = [];
-      buckets[src].push(p);
+      const existing = buckets.get(src);
+      if (existing) existing.push(p);
+      else buckets.set(src, [p]);
     }
-    for (const [src, bucket] of Object.entries(buckets)) {
+    const byExtractorEntries: Array<[string, SourceStats]> = [];
+    for (const [src, bucket] of buckets) {
       const tokens = bucket.reduce((sum, p) => sum + p.metadata.tokens, 0);
       const avgQuality = bucket.length > 0
         ? bucket.reduce((sum, p) => sum + p.metadata.quality_score, 0) / bucket.length
         : 0;
-      byExtractor[src] = {
+      byExtractorEntries.push([src, {
         pairs: bucket.length,
         tokens,
         pct: allPairs.length > 0 ? Math.round((bucket.length / allPairs.length) * 100) : 0,
         avgQuality: Math.round(avgQuality * 100) / 100,
-      };
+      }]);
     }
+    byExtractor = Object.fromEntries(byExtractorEntries);
 
     for (const [src, stats] of Object.entries(byExtractor)) {
       if (stats.pct > 80) warnings.push(`${src} dominance: ${stats.pct}%`);

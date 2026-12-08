@@ -27,17 +27,29 @@ export async function runValidation(jsonlPath: string): Promise<ValidationReport
   const pairs: ParsedPair[] = [];
   const files = new Set<string>();
 
-  const rl = createInterface({ input: createReadStream(jsonlPath, "utf-8") });
+  const rl = createInterface({ input: createReadStream(jsonlPath, "utf-8"), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line.trim()) continue;
     try {
-      const parsed = JSON.parse(line);
-      const text = parsed.text || parsed.output || "";
-      const instruction = parsed.instruction || "";
-      const tokens = parsed.metadata?.tokens || estimateTokens(text || instruction);
-      const source = parsed.metadata?.source || "unknown";
-      const signalType = parsed.metadata?.signal_type || null;
-      const file = parsed.metadata?.file;
+      const parsed: unknown = JSON.parse(line);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      const obj = parsed as Record<string, unknown>;
+      const text = typeof obj.text === "string"
+        ? obj.text
+        : typeof obj.output === "string"
+          ? obj.output
+          : "";
+      const instruction = typeof obj.instruction === "string" ? obj.instruction : "";
+      const meta = obj.metadata && typeof obj.metadata === "object" && !Array.isArray(obj.metadata)
+        ? (obj.metadata as Record<string, unknown>)
+        : undefined;
+      const rawTokens = meta?.tokens;
+      const tokens = typeof rawTokens === "number" && Number.isFinite(rawTokens) && rawTokens >= 0
+        ? rawTokens
+        : estimateTokens(text || instruction);
+      const source = typeof meta?.source === "string" && meta.source ? meta.source : "unknown";
+      const signalType = typeof meta?.signal_type === "string" && meta.signal_type ? meta.signal_type : null;
+      const file = typeof meta?.file === "string" && meta.file ? meta.file : undefined;
 
       pairs.push({ tokens, source, signalType, text, instruction });
       if (file) files.add(file);

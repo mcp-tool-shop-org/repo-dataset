@@ -504,30 +504,40 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   let triangleComplete = 0;
   let hasBindingField = 0;
   let totalUnits = 0;
-  const taskCounts: Record<string, number> = {};
-  const extractorCounts: Record<string, number> = {};
+  const taskCountsMap = new Map<string, number>();
+  const extractorCountsMap = new Map<string, number>();
 
   for (const line of lines) {
     try {
-      const obj = JSON.parse(line);
+      const parsed: unknown = JSON.parse(line);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      const obj = parsed as Record<string, unknown>;
       validLines++;
       totalUnits++;
 
-      if (obj.metadata?.extractor) {
-        extractorCounts[obj.metadata.extractor] = (extractorCounts[obj.metadata.extractor] || 0) + 1;
+      const meta = obj.metadata && typeof obj.metadata === "object" && !Array.isArray(obj.metadata)
+        ? (obj.metadata as Record<string, unknown>)
+        : undefined;
+      if (typeof meta?.extractor === "string" && meta.extractor) {
+        extractorCountsMap.set(meta.extractor, (extractorCountsMap.get(meta.extractor) ?? 0) + 1);
       }
 
-      const task = obj.task || "unknown";
-      taskCounts[task] = (taskCounts[task] || 0) + 1;
+      const task = typeof obj.task === "string" && obj.task ? obj.task : "unknown";
+      taskCountsMap.set(task, (taskCountsMap.get(task) ?? 0) + 1);
 
-      if (obj.binding) {
+      const binding = obj.binding && typeof obj.binding === "object" && !Array.isArray(obj.binding)
+        ? (obj.binding as Record<string, unknown>)
+        : undefined;
+      if (binding) {
         hasBindingField++;
-        if (obj.binding.triangle_complete) triangleComplete++;
+        if (binding.triangle_complete) triangleComplete++;
       }
     } catch {
       // invalid JSON line
     }
   }
+  const taskCounts: Record<string, number> = Object.fromEntries(taskCountsMap);
+  const extractorCounts: Record<string, number> = Object.fromEntries(extractorCountsMap);
 
   const triangleRate = totalUnits > 0 ? Math.round((triangleComplete / totalUnits) * 100) : 0;
   const bindingRate = totalUnits > 0 ? Math.round((hasBindingField / totalUnits) * 100) : 0;
@@ -825,35 +835,44 @@ function parseFloatRate(raw: string, flag: string): number {
 }
 
 function parseBalanceRatios(str: string): BalanceConfig {
-  const ratios: Partial<Record<ExtractorName, number>> = {};
+  const ratioEntries: Array<[string, number]> = [];
   for (const part of str.split(",")) {
     const raw = part.trim();
     const [name, val] = raw.split(":");
     if (name && val) {
+      const trimmedName = name.trim();
+      if (trimmedName === "__proto__" || trimmedName === "constructor" || trimmedName === "prototype") {
+        fail("INVALID_FLAG", `Invalid extractor name in --balance: "${trimmedName}"`, `Use a valid extractor name`);
+      }
       const value = parseInt(val, 10);
       if (!Number.isFinite(value) || value <= 0) {
         fail("INVALID_FLAG", `Invalid ratio value in --balance: expected positive integer, got "${raw}"`, `Each ratio must be extractor:N where N is a positive integer`);
       }
-      ratios[name.trim() as ExtractorName] = value;
+      ratioEntries.push([trimmedName, value]);
     }
   }
+  const ratios = Object.fromEntries(ratioEntries) as Partial<Record<ExtractorName, number>>;
   return { ratios, maxPairs: {}, minPairs: {} };
 }
 
 function parsePairCounts(str: string): Partial<Record<ExtractorName, number>> {
-  const counts: Partial<Record<ExtractorName, number>> = {};
+  const countEntries: Array<[string, number]> = [];
   for (const part of str.split(",")) {
     const raw = part.trim();
     const [name, val] = raw.split(":");
     if (name && val) {
+      const trimmedName = name.trim();
+      if (trimmedName === "__proto__" || trimmedName === "constructor" || trimmedName === "prototype") {
+        fail("INVALID_FLAG", `Invalid extractor name in --max-pairs: "${trimmedName}"`, `Use a valid extractor name`);
+      }
       const value = parseInt(val, 10);
       if (!Number.isFinite(value) || value <= 0) {
         fail("INVALID_FLAG", `Invalid pair count in --max-pairs: expected positive integer, got "${raw}"`, `Each count must be extractor:N where N is a positive integer`);
       }
-      counts[name.trim() as ExtractorName] = value;
+      countEntries.push([trimmedName, value]);
     }
   }
-  return counts;
+  return Object.fromEntries(countEntries) as Partial<Record<ExtractorName, number>>;
 }
 
 function formatRatios(ratios: Partial<Record<ExtractorName, number>>): string {
