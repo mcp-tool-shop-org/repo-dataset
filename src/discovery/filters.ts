@@ -84,6 +84,7 @@ export function shouldInclude(
   include: string[],
   exclude: string[]
 ): boolean {
+  if (!relativePath || relativePath.includes("\0")) return false;
   if (isBinary(relativePath)) return false;
   if (isVendored(relativePath)) return false;
   if (isGenerated(relativePath)) return false;
@@ -103,22 +104,69 @@ export function shouldInclude(
   return true;
 }
 
-/** Simple glob matching — supports * and ** */
+type GlobToken =
+  | { kind: "globstar" }
+  | { kind: "star" }
+  | { kind: "char"; ch: string };
+
+function tokenizeGlob(pattern: string): GlobToken[] {
+  const tokens: GlobToken[] = [];
+  for (let i = 0; i < pattern.length; i++) {
+    if (pattern[i] === "*") {
+      let count = 1;
+      while (i + 1 < pattern.length && pattern[i + 1] === "*") {
+        count++;
+        i++;
+      }
+      const kind = count >= 2 ? "globstar" : "star";
+      const prev = tokens[tokens.length - 1];
+      if (!prev || (prev.kind !== "globstar" && prev.kind !== kind)) {
+        tokens.push({ kind });
+      }
+    } else {
+      tokens.push({ kind: "char", ch: pattern[i] });
+    }
+  }
+  return tokens;
+}
+
+/** Linear-time O(N*M) glob matching — supports * and ** with zero ReDoS risk */
 function matchGlob(path: string, pattern: string): boolean {
-  // Convert glob to regex safely:
-  // 1. Protect glob wildcards with placeholders
-  // 2. Escape all regex metacharacters
-  // 3. Restore wildcards as regex equivalents
-  let work = pattern
-    .replace(/\*\*/g, "__GLOBSTAR__")
-    .replace(/\*/g, "__STAR__");
-  // Escape regex metacharacters (. + ? ( ) [ ] { } ^ $ | \)
-  work = work.replace(/[.+?()[\]{}^$|\\]/g, "\\$&");
-  // Restore glob wildcards as regex
-  work = work
-    .replace(/__GLOBSTAR__/g, ".*")
-    .replace(/__STAR__/g, "[^/]*");
-  const regex = work;
-  return new RegExp(`^${regex}$`).test(path) ||
-    new RegExp(`(^|/)${regex}($|/)`).test(path);
+  if (!pattern || pattern.includes("\0")) return false;
+  const tokens = tokenizeGlob(pattern);
+  const n = path.length;
+
+  // Match either full path (^...$) or any slash-delimited sub-path ((^|/)...($|/))
+  let reachable = new Uint8Array(n + 1);
+  reachable[0] = 1;
+  for (let i = 1; i <= n; i++) {
+    if (path[i - 1] === "/") reachable[i] = 1;
+  }
+
+  for (const tok of tokens) {
+    const next = new Uint8Array(n + 1);
+    if (tok.kind === "char") {
+      for (let i = 0; i < n; i++) {
+        if (reachable[i] && path[i] === tok.ch) next[i + 1] = 1;
+      }
+    } else if (tok.kind === "star") {
+      for (let i = 0; i <= n; i++) {
+        if (reachable[i]) next[i] = 1;
+        if (i > 0 && next[i - 1] && path[i - 1] !== "/") next[i] = 1;
+      }
+    } else {
+      let seen = 0;
+      for (let i = 0; i <= n; i++) {
+        if (reachable[i]) seen = 1;
+        if (seen) next[i] = 1;
+      }
+    }
+    reachable = next;
+  }
+
+  if (reachable[n]) return true;
+  for (let i = 0; i < n; i++) {
+    if (reachable[i] && path[i] === "/") return true;
+  }
+  return false;
 }

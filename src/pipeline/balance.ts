@@ -26,38 +26,41 @@ export function applyBalance(
   pairs: ExtractedPair[],
   config: BalanceConfig
 ): BalanceResult {
-  // Bucket pairs by source
-  const buckets: Record<string, ExtractedPair[]> = {};
+  // Bucket pairs by source (Map avoids Object.prototype collisions)
+  const buckets = new Map<string, ExtractedPair[]>();
   for (const pair of pairs) {
     const src = pair.metadata.source;
-    if (!buckets[src]) buckets[src] = [];
-    buckets[src].push(pair);
+    const existing = buckets.get(src);
+    if (existing) existing.push(pair);
+    else buckets.set(src, [pair]);
   }
 
   // Compute "before" stats
   const totalPairsBefore = pairs.length;
-  const before: Record<string, SourceStats> = {};
-  for (const [src, bucket] of Object.entries(buckets)) {
-    const tokens = bucket.reduce((sum, p) => sum + p.metadata.tokens, 0);
-    const avgQuality = bucket.reduce((sum, p) => sum + p.metadata.quality_score, 0) / bucket.length;
-    before[src] = {
+  const beforeEntries: Array<[string, SourceStats]> = [];
+  for (const [src, bucket] of buckets) {
+    const tokens = bucket.reduce((sum, p) => sum + (Number.isFinite(p.metadata.tokens) ? p.metadata.tokens : 0), 0);
+    const avgQuality = bucket.reduce((sum, p) => sum + (Number.isFinite(p.metadata.quality_score) ? p.metadata.quality_score : 0), 0) / bucket.length;
+    beforeEntries.push([src, {
       pairs: bucket.length,
       tokens,
-      pct: Math.round((bucket.length / totalPairsBefore) * 100),
+      pct: totalPairsBefore > 0 ? Math.round((bucket.length / totalPairsBefore) * 100) : 0,
       avgQuality: Math.round(avgQuality * 100) / 100,
-    };
+    }]);
   }
+  const before: Record<string, SourceStats> = Object.fromEntries(beforeEntries);
 
   // Compute ratio-based targets
   const ratios = config.ratios;
-  const ratioSum = Object.values(ratios).reduce((a, b) => a + (b || 0), 0) || 1;
+  const ratioSum = Object.values(ratios).reduce((a, b) => a + (Number.isFinite(b) && (b || 0) > 0 ? (b || 0) : 0), 0) || 1;
 
   // Strategy: for each source, compute ideal share then cap
   const result: ExtractedPair[] = [];
-  const after: Record<string, SourceStats> = {};
+  const afterEntries: Array<[string, SourceStats]> = [];
 
-  for (const [src, bucket] of Object.entries(buckets)) {
-    const ratio = ratios[src as ExtractorName] || 1;
+  for (const [src, bucket] of buckets) {
+    const rawRatio = Object.hasOwn(ratios, src) ? ratios[src as ExtractorName] : undefined;
+    const ratio = Number.isFinite(rawRatio) && (rawRatio || 0) > 0 ? (rawRatio as number) : 1;
     const idealShare = ratio / ratioSum;
 
     // Sort by quality_score descending (take the best if we must trim)
@@ -68,37 +71,38 @@ export function applyBalance(
     let targetCount = Math.ceil(totalPairsBefore * idealShare);
 
     // Apply hard cap
-    const maxCap = config.maxPairs[src as ExtractorName];
-    if (maxCap !== undefined && targetCount > maxCap) {
-      targetCount = maxCap;
+    const maxCap = Object.hasOwn(config.maxPairs, src) ? config.maxPairs[src as ExtractorName] : undefined;
+    if (maxCap !== undefined && Number.isFinite(maxCap) && targetCount > maxCap) {
+      targetCount = Math.max(0, Math.floor(maxCap));
     }
 
     // Can't take more than available
     const taken = sorted.slice(0, Math.min(targetCount, sorted.length));
     result.push(...taken);
 
-    const tokens = taken.reduce((sum, p) => sum + p.metadata.tokens, 0);
+    const tokens = taken.reduce((sum, p) => sum + (Number.isFinite(p.metadata.tokens) ? p.metadata.tokens : 0), 0);
     const avgQuality = taken.length > 0
-      ? taken.reduce((sum, p) => sum + p.metadata.quality_score, 0) / taken.length
+      ? taken.reduce((sum, p) => sum + (Number.isFinite(p.metadata.quality_score) ? p.metadata.quality_score : 0), 0) / taken.length
       : 0;
-    after[src] = {
+    afterEntries.push([src, {
       pairs: taken.length,
       tokens,
       pct: 0, // computed below
       avgQuality: Math.round(avgQuality * 100) / 100,
-    };
+    }]);
   }
 
   // Compute percentage after balance
   const totalAfter = result.length;
-  for (const stats of Object.values(after)) {
+  for (const [, stats] of afterEntries) {
     stats.pct = totalAfter > 0 ? Math.round((stats.pairs / totalAfter) * 100) : 0;
   }
+  const after: Record<string, SourceStats> = Object.fromEntries(afterEntries);
 
   // Check min floors and generate warnings
   const warnings: string[] = [];
   for (const [src, minRequired] of Object.entries(config.minPairs)) {
-    const actual = after[src]?.pairs || 0;
+    const actual = Object.hasOwn(after, src) ? after[src].pairs : 0;
     if (minRequired !== undefined && actual < minRequired) {
       warnings.push(`${src}: only ${actual} pairs available (minimum ${minRequired} requested)`);
     }

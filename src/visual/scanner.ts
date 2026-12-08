@@ -1,7 +1,7 @@
 /** Visual repo scanner — detects structure tier, scans assets/records/comparisons/canon */
 
 import { readdir, stat, readFile } from "node:fs/promises";
-import { join, extname, basename, relative, resolve, sep } from "node:path";
+import { join, extname, basename, relative, resolve, isAbsolute } from "node:path";
 import type { AssetRecord, AssetImageInfo, ComparisonRecord, VisualRepoInfo, ExtractionYield, FileEntry, CanonAssertion } from "../types.js";
 import { loadImage } from "./image.js";
 
@@ -143,9 +143,14 @@ async function loadRecords(repoPath: string, assets: AssetRecord[]): Promise<voi
     const fullPath = join(recordsDir, file);
     try {
       const raw = await readFile(fullPath, "utf-8");
-      const record = JSON.parse(raw);
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        parseFailures.push({ file, reason: "record must be a JSON object" });
+        continue;
+      }
+      const record = parsed as Record<string, unknown>;
 
-      const id = record.id || basename(file, ".json");
+      const id = typeof record.id === "string" && record.id ? record.id : basename(file, ".json");
       const existing = assetMap.get(id);
 
       if (existing) {
@@ -180,17 +185,30 @@ function mergeRecord(asset: AssetRecord, record: Record<string, unknown>, record
   if (record.lane && typeof record.lane === "string") asset.lane = record.lane;
   if (record.faction && typeof record.faction === "string") asset.faction = record.faction;
   if (record.view && typeof record.view === "string") asset.view = record.view;
-  if (record.tags && typeof record.tags === "object") asset.tags = record.tags as Record<string, string[]>;
-  if (Array.isArray(record.must_have)) asset.must_have = record.must_have as string[];
-  if (Array.isArray(record.must_not_have)) asset.must_not_have = record.must_not_have as string[];
+  if (record.tags && typeof record.tags === "object" && !Array.isArray(record.tags)) {
+    asset.tags = sanitizeTags(record.tags as Record<string, unknown>);
+  }
+  if (Array.isArray(record.must_have)) asset.must_have = record.must_have.filter((x): x is string => typeof x === "string");
+  if (Array.isArray(record.must_not_have)) asset.must_not_have = record.must_not_have.filter((x): x is string => typeof x === "string");
   if (record.canon_explanation && typeof record.canon_explanation === "string") asset.canon_explanation = record.canon_explanation;
-  if (Array.isArray(record.failure_modes)) asset.failure_modes = record.failure_modes as string[];
-  if (Array.isArray(record.neighbors)) asset.neighbors = record.neighbors as string[];
+  if (Array.isArray(record.failure_modes)) asset.failure_modes = record.failure_modes.filter((x): x is string => typeof x === "string");
+  if (Array.isArray(record.neighbors)) asset.neighbors = record.neighbors.filter((x): x is string => typeof x === "string");
   if (Array.isArray(record.canon_assertions)) asset.canon_assertions = record.canon_assertions as CanonAssertion[];
 }
 
+function sanitizeTags(raw: Record<string, unknown>): Record<string, string[]> {
+  const entries: Array<[string, string[]]> = [];
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (Array.isArray(v)) {
+      entries.push([k, v.filter((x): x is string => typeof x === "string")]);
+    }
+  }
+  return Object.fromEntries(entries);
+}
+
 function recordToAsset(record: Record<string, unknown>, id: string, recordPath: string, repoPath?: string): AssetRecord {
-  let assetPath = (record.asset_path as string) || "";
+  let assetPath = typeof record.asset_path === "string" ? record.asset_path : "";
   // V-F001: sanitize asset_path from user-supplied JSON
   if (repoPath && assetPath && !isInsideRepo(repoPath, assetPath)) {
     assetPath = ""; // path escapes repo — clear it
@@ -202,16 +220,18 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
     asset_path: assetPath,
     status: (validStatusSet.has(rawStatus) ? rawStatus : "unknown") as AssetRecord["status"],
     status_source: "record",
-    lane: (record.lane as string) || null,
-    faction: (record.faction as string) || null,
-    view: (record.view as string) || null,
-    tags: (record.tags as Record<string, string[]>) || {},
-    must_have: (record.must_have as string[]) || [],
-    must_not_have: (record.must_not_have as string[]) || [],
-    canon_explanation: (record.canon_explanation as string) || null,
-    failure_modes: (record.failure_modes as string[]) || [],
-    neighbors: (record.neighbors as string[]) || [],
-    canon_assertions: (record.canon_assertions as CanonAssertion[]) || [],
+    lane: typeof record.lane === "string" && record.lane ? record.lane : null,
+    faction: typeof record.faction === "string" && record.faction ? record.faction : null,
+    view: typeof record.view === "string" && record.view ? record.view : null,
+    tags: record.tags && typeof record.tags === "object" && !Array.isArray(record.tags)
+      ? sanitizeTags(record.tags as Record<string, unknown>)
+      : {},
+    must_have: Array.isArray(record.must_have) ? record.must_have.filter((x): x is string => typeof x === "string") : [],
+    must_not_have: Array.isArray(record.must_not_have) ? record.must_not_have.filter((x): x is string => typeof x === "string") : [],
+    canon_explanation: typeof record.canon_explanation === "string" && record.canon_explanation ? record.canon_explanation : null,
+    failure_modes: Array.isArray(record.failure_modes) ? record.failure_modes.filter((x): x is string => typeof x === "string") : [],
+    neighbors: Array.isArray(record.neighbors) ? record.neighbors.filter((x): x is string => typeof x === "string") : [],
+    canon_assertions: Array.isArray(record.canon_assertions) ? (record.canon_assertions as CanonAssertion[]) : [],
     record_path: recordPath,
     metadata_confidence: 0.8,
   };
@@ -235,36 +255,47 @@ async function loadComparisons(repoPath: string, comparisons: ComparisonRecord[]
     if (!file.endsWith(".json")) continue;
     try {
       const raw = await readFile(join(compDir, file), "utf-8");
-      const cmp = JSON.parse(raw);
-      const id = cmp.id || basename(file, ".json");
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      const cmp = parsed as Record<string, unknown>;
+      const id = typeof cmp.id === "string" && cmp.id ? cmp.id : basename(file, ".json");
 
-      const assetA = assetMap.get(cmp.asset_a || cmp.asset_a_id);
-      const assetB = assetMap.get(cmp.asset_b || cmp.asset_b_id);
+      const aId = typeof cmp.asset_a === "string" ? cmp.asset_a : typeof cmp.asset_a_id === "string" ? cmp.asset_a_id : "";
+      const bId = typeof cmp.asset_b === "string" ? cmp.asset_b : typeof cmp.asset_b_id === "string" ? cmp.asset_b_id : "";
+      const assetA = aId ? assetMap.get(aId) : undefined;
+      const assetB = bId ? assetMap.get(bId) : undefined;
 
       // V-F001: sanitize comparison paths from user-supplied JSON
-      let aPath: string = assetA?.asset_path || cmp.asset_a_path || "";
-      let bPath: string = assetB?.asset_path || cmp.asset_b_path || "";
+      let aPath: string = assetA?.asset_path || (typeof cmp.asset_a_path === "string" ? cmp.asset_a_path : "");
+      let bPath: string = assetB?.asset_path || (typeof cmp.asset_b_path === "string" ? cmp.asset_b_path : "");
       if (aPath && !isInsideRepo(repoPath, aPath)) aPath = "";
       if (bPath && !isInsideRepo(repoPath, bPath)) bPath = "";
 
-      let chosen: string = cmp.chosen || cmp.winner || "tie";
+      let chosen: string = typeof cmp.chosen === "string" ? cmp.chosen : typeof cmp.winner === "string" ? cmp.winner : "tie";
       if (!["a", "b", "tie"].includes(chosen)) chosen = "tie";
-      let source: string = cmp.source || "human";
+      let source: string = typeof cmp.source === "string" ? cmp.source : "human";
       if (!["human", "synthetic_status_pair", "model"].includes(source)) source = "human";
 
       comparisons.push({
         id,
-        asset_a_id: cmp.asset_a || cmp.asset_a_id || "",
-        asset_b_id: cmp.asset_b || cmp.asset_b_id || "",
+        asset_a_id: aId,
+        asset_b_id: bId,
         asset_a_path: aPath,
         asset_b_path: bPath,
         chosen: chosen as ComparisonRecord["chosen"],
         source: source as ComparisonRecord["source"],
-        reasoning: cmp.reasoning || cmp.reason || null,
-        criteria_scores: cmp.criteria_scores || {},
-        rubric_citations: cmp.rubric_citations || [],
-        reviewer: cmp.reviewer || null,
-        reviewed_at: cmp.reviewed_at || null,
+        reasoning: typeof cmp.reasoning === "string" && cmp.reasoning ? cmp.reasoning : typeof cmp.reason === "string" && cmp.reason ? cmp.reason : null,
+        criteria_scores: cmp.criteria_scores && typeof cmp.criteria_scores === "object" && !Array.isArray(cmp.criteria_scores)
+          ? (Object.fromEntries(
+              Object.entries(cmp.criteria_scores as Record<string, unknown>)
+                .filter(([k]) => k !== "__proto__" && k !== "constructor" && k !== "prototype"),
+            ) as ComparisonRecord["criteria_scores"])
+          : {},
+        rubric_citations: Array.isArray(cmp.rubric_citations)
+          ? (cmp.rubric_citations as ComparisonRecord["rubric_citations"])
+          : [],
+        reviewer: typeof cmp.reviewer === "string" && cmp.reviewer ? cmp.reviewer : null,
+        reviewed_at: typeof cmp.reviewed_at === "string" && cmp.reviewed_at ? cmp.reviewed_at : null,
       });
     } catch {
       // Skip malformed
@@ -395,16 +426,19 @@ function isImageFile(filename: string): boolean {
 function inferStatusFromPath(relPath: string): AssetRecord["status"] | null {
   const parts = relPath.toLowerCase().split("/");
   for (const part of parts) {
-    if (STATUS_FOLDERS[part]) return STATUS_FOLDERS[part];
+    if (Object.hasOwn(STATUS_FOLDERS, part)) return STATUS_FOLDERS[part];
   }
   return null;
 }
 
 /** Returns true if `filePath` resolves inside `root` (path traversal guard). */
-function isInsideRepo(root: string, filePath: string): boolean {
+export function isInsideRepo(root: string, filePath: string): boolean {
+  if (!filePath || filePath.includes("\0")) return false;
   const resolvedRoot = resolve(root);
   const resolvedPath = resolve(root, filePath);
-  return resolvedPath === resolvedRoot || resolvedPath.startsWith(resolvedRoot + sep);
+  const rel = relative(resolvedRoot, resolvedPath);
+  const escaped = rel === ".." || rel.startsWith("../") || rel.startsWith("..\\");
+  return !escaped && !isAbsolute(rel);
 }
 
 function inferViewFromFilename(filename: string): string | null {

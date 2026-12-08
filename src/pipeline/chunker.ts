@@ -14,6 +14,11 @@ export function chunkText(
   maxTokens: number,
   overlapLines: number = 3
 ): Chunk[] {
+  if (typeof text !== "string" || !text) return [];
+  if (!Number.isFinite(maxTokens) || maxTokens <= 0) return [];
+  const safeMaxTokens = Math.floor(maxTokens);
+  const safeOverlap = Number.isFinite(overlapLines) ? Math.max(0, Math.floor(overlapLines)) : 0;
+
   const lines = text.split("\n");
   const chunks: Chunk[] = [];
 
@@ -25,7 +30,7 @@ export function chunkText(
     // Expand chunk until we hit token limit
     while (endLine < lines.length) {
       const candidate = currentText + (currentText ? "\n" : "") + lines[endLine];
-      if (estimateTokens(candidate) > maxTokens && endLine > startLine) break;
+      if (estimateTokens(candidate) > safeMaxTokens && endLine > startLine) break;
       currentText = candidate;
       endLine++;
     }
@@ -44,7 +49,7 @@ export function chunkText(
     if (endLine === startLine + 1) {
       startLine = endLine;
     } else {
-      startLine = Math.max(startLine + 1, endLine - overlapLines);
+      startLine = Math.max(startLine + 1, endLine - safeOverlap);
       if (startLine >= endLine) startLine = endLine;
     }
   }

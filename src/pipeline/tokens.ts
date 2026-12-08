@@ -50,8 +50,8 @@ const TOKEN_RATIOS: Record<string, number> = {
  * Falls back to a generic 3.8 chars/token ratio when language is unknown.
  */
 export function estimateTokens(text: string, language?: string): number {
-  if (text.length === 0) return 0;
-  const key = language?.toLowerCase() ?? "default";
-  const ratio = TOKEN_RATIOS[key] ?? TOKEN_RATIOS.default;
+  if (typeof text !== "string" || text.length === 0) return 0;
+  const key = typeof language === "string" ? language.toLowerCase() : "default";
+  const ratio = Object.hasOwn(TOKEN_RATIOS, key) ? TOKEN_RATIOS[key] : TOKEN_RATIOS.default;
   return Math.ceil(text.length / ratio);
 }

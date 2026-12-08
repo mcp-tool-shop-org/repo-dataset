@@ -29,8 +29,8 @@ export function validateDistribution(pairs: ParsedPair[]): DistributionResult {
     };
   }
 
-  // Token lengths
-  const lengths = pairs.map((p) => p.tokens);
+  // Token lengths (sanitize non-finite / negative token counts)
+  const lengths = pairs.map((p) => (Number.isFinite(p.tokens) && p.tokens >= 0 ? p.tokens : 0));
   lengths.sort((a, b) => a - b);
 
   const mean = lengths.reduce((a, b) => a + b, 0) / lengths.length;
@@ -45,29 +45,29 @@ export function validateDistribution(pairs: ParsedPair[]): DistributionResult {
   const p75 = percentile(lengths, 75);
   const p90 = percentile(lengths, 90);
 
-  // Source balance
-  const sourceCounts: Record<string, number> = {};
+  // Source balance (Map avoids Object.prototype collisions)
+  const sourceCounts = new Map<string, number>();
   for (const p of pairs) {
-    sourceCounts[p.source] = (sourceCounts[p.source] || 0) + 1;
+    sourceCounts.set(p.source, (sourceCounts.get(p.source) ?? 0) + 1);
   }
-  const sourceBalance: Record<string, number> = {};
-  for (const [src, count] of Object.entries(sourceCounts)) {
-    sourceBalance[src] = Math.round((count / pairs.length) * 100) / 100;
-  }
+  const sourceBalance: Record<string, number> = Object.fromEntries(
+    [...sourceCounts.entries()].map(([src, count]) => [src, Math.round((count / pairs.length) * 100) / 100]),
+  );
 
   // Source entropy
-  const sourceProbs = Object.values(sourceCounts).map((c) => c / pairs.length);
+  const sourceProbs = [...sourceCounts.values()].map((c) => c / pairs.length);
   const sourceEntropy = shannonEntropy(sourceProbs);
-  const sourceEntropyMax = Math.log2(Object.keys(sourceCounts).length) || 1;
+  const sourceEntropyMax = Math.log2(sourceCounts.size) || 1;
 
   // Signal types
-  const signalCounts: Record<string, number> = {};
+  const signalCounts = new Map<string, number>();
   for (const p of pairs) {
-    if (p.signalType) signalCounts[p.signalType] = (signalCounts[p.signalType] || 0) + 1;
+    if (p.signalType) signalCounts.set(p.signalType, (signalCounts.get(p.signalType) ?? 0) + 1);
   }
-  const signalProbs = Object.values(signalCounts).map((c) => c / pairs.length);
+  const signalTypes: Record<string, number> = Object.fromEntries(signalCounts.entries());
+  const signalProbs = [...signalCounts.values()].map((c) => c / pairs.length);
   const signalEntropy = shannonEntropy(signalProbs);
-  const signalEntropyMax = Math.log2(Object.keys(signalCounts).length) || 1;
+  const signalEntropyMax = Math.log2(signalCounts.size) || 1;
 
   // Dominant source
   let dominantSource: string | null = null;
@@ -84,7 +84,7 @@ export function validateDistribution(pairs: ParsedPair[]): DistributionResult {
     sourceBalance,
     sourceEntropy: Math.round(sourceEntropy * 100) / 100,
     sourceEntropyMax: Math.round(sourceEntropyMax * 100) / 100,
-    signalTypes: signalCounts,
+    signalTypes,
     signalEntropy: Math.round(signalEntropy * 100) / 100,
     signalEntropyMax: Math.round(signalEntropyMax * 100) / 100,
     dominantSource,

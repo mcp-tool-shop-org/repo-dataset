@@ -240,8 +240,33 @@ export async function resolveImageRef(
   relativePath: string,
   embed: boolean = false,
 ): Promise<ImageReference> {
-  const { join } = await import("node:path");
-  const fullPath = join(repoPath, relativePath);
+  const { resolve, relative, isAbsolute } = await import("node:path");
+  if (!relativePath || relativePath.includes("\0")) {
+    return {
+      path: relativePath,
+      format: guessFormatFromExtension(relativePath || ""),
+      width: 0,
+      height: 0,
+      bytes: 0,
+      valid: false,
+      error: "path escapes repository",
+    };
+  }
+  const resolvedRoot = resolve(repoPath);
+  const fullPath = resolve(repoPath, relativePath);
+  const rel = relative(resolvedRoot, fullPath);
+  const escaped = rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || isAbsolute(rel);
+  if (escaped) {
+    return {
+      path: relativePath,
+      format: guessFormatFromExtension(relativePath),
+      width: 0,
+      height: 0,
+      bytes: 0,
+      valid: false,
+      error: "path escapes repository",
+    };
+  }
   const result = await loadImage(fullPath, embed);
 
   if (!result) {

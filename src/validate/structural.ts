@@ -14,7 +14,7 @@ export interface StructuralResult {
 }
 
 export async function validateStructural(jsonlPath: string): Promise<StructuralResult> {
-  const rl = createInterface({ input: createReadStream(jsonlPath, "utf-8") });
+  const rl = createInterface({ input: createReadStream(jsonlPath, "utf-8"), crlfDelay: Infinity });
 
   let totalLines = 0;
   let validLines = 0;
@@ -39,10 +39,14 @@ export async function validateStructural(jsonlPath: string): Promise<StructuralR
       continue;
     }
 
-    // Parse JSON
+    // Parse JSON (must be a non-null plain object)
     let parsed: Record<string, unknown>;
     try {
-      parsed = JSON.parse(line);
+      const raw: unknown = JSON.parse(line);
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        continue;
+      }
+      parsed = raw as Record<string, unknown>;
       validLines++;
     } catch {
       continue;
@@ -51,21 +55,28 @@ export async function validateStructural(jsonlPath: string): Promise<StructuralR
     // Check for required fields based on format
     if ("instruction" in parsed) {
       // Alpaca/instruction format
-      if (!parsed.instruction && !parsed.input) emptyFields++;
-      if (!parsed.output && !parsed.input) emptyFields++;
+      const instr = typeof parsed.instruction === "string" ? parsed.instruction.trim() : "";
+      const input = typeof parsed.input === "string" ? parsed.input.trim() : "";
+      const output = typeof parsed.output === "string" ? parsed.output.trim() : "";
+      if (!instr && !input) emptyFields++;
+      if (!output && !input) emptyFields++;
     } else if ("text" in parsed) {
       // Completion/raw format
-      if (!parsed.text || (parsed.text as string).trim() === "") emptyFields++;
+      if (typeof parsed.text !== "string" || parsed.text.trim() === "") emptyFields++;
     } else if ("messages" in parsed) {
       // OpenAI format
-      if (!Array.isArray(parsed.messages) || (parsed.messages as unknown[]).length === 0) emptyFields++;
+      if (!Array.isArray(parsed.messages) || parsed.messages.length === 0) emptyFields++;
     } else if ("conversations" in parsed) {
       // ShareGPT format
-      if (!Array.isArray(parsed.conversations) || (parsed.conversations as unknown[]).length === 0) emptyFields++;
+      if (!Array.isArray(parsed.conversations) || parsed.conversations.length === 0) emptyFields++;
     }
 
     // Truncation detection (ends mid-word without punctuation)
-    const textContent = (parsed.text || parsed.output || "") as string;
+    const textContent = typeof parsed.text === "string"
+      ? parsed.text
+      : typeof parsed.output === "string"
+        ? parsed.output
+        : "";
     if (textContent.length > 50 && /\w$/.test(textContent) && !/[.!?;:}\])"'`]$/.test(textContent)) {
       truncatedLines++;
     }
