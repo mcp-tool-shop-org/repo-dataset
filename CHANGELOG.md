@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.2.2] - 2026-12-08
+
+Security hardening, supply-chain pinning, fuzz testing, and CI workflow fixes.
+
+### Security & Supply Chain
+
+- Added OpenSSF Scorecard weekly workflow (`.github/workflows/scorecard.yml`) and OpenSSF Best Practices passing badge in `README.md`.
+- Hardened GitHub Actions workflows (`ci.yml`, `pages.yml`, `publish.yml`) with least-privilege `permissions`, `persist-credentials: false`, SHA-pinned action versions, Node 24 OIDC Trusted Publishing (no `NODE_AUTH_TOKEN`), and `npm audit --audit-level=high` checks for root and `site/`.
+- Added `.github/dependabot.yml` for weekly grouped dependency monitoring across GitHub Actions and npm (`/` and `/site`) with `open-pull-requests-limit: 0`.
+- Added `CONTRIBUTING.md` with verification guidelines and updated `SECURITY.md` with GitHub Security Advisories reporting and response/disclosure SLAs.
+- Hardened input validation, path/symlink traversal guards, and numeric/boundary checks across CLI, discovery filters, pipeline, validators, and visual image/scanner modules.
+
+### Testing & CI
+
+- Added property-based fuzzing suite (`src/tests/fuzz.test.ts`) using `fast-check`.
+- Updated CI workflow to run `@dogfood-lab/atlas@1.28.0 check`, typecheck, and `npm pack --dry-run`, plus refreshed `atlas/` structural map.
+
 ## 1.2.1 (2026-04-17)
 
 Docs and positioning release — no runtime behavior changes. Locks one spine across every public surface: **repo-dataset is the dataset construction and verification layer for local ML workflows. Not a trainer. Not a format zoo.**
