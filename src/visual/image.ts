@@ -241,7 +241,13 @@ export async function resolveImageRef(
   embed: boolean = false,
 ): Promise<ImageReference> {
   const { resolve, relative, isAbsolute } = await import("node:path");
-  if (!relativePath || relativePath.includes("\0")) {
+  if (
+    !relativePath ||
+    relativePath.includes("\0") ||
+    /^[A-Za-z]:/.test(relativePath) ||
+    relativePath.startsWith("\\\\") ||
+    relativePath.startsWith("//")
+  ) {
     return {
       path: relativePath,
       format: guessFormatFromExtension(relativePath || ""),
@@ -252,8 +258,20 @@ export async function resolveImageRef(
       error: "path escapes repository",
     };
   }
+  const normalized = relativePath.replace(/\\/g, "/");
+  if (normalized.startsWith("/")) {
+    return {
+      path: relativePath,
+      format: guessFormatFromExtension(relativePath),
+      width: 0,
+      height: 0,
+      bytes: 0,
+      valid: false,
+      error: "path escapes repository",
+    };
+  }
   const resolvedRoot = resolve(repoPath);
-  const fullPath = resolve(repoPath, relativePath);
+  const fullPath = resolve(repoPath, normalized);
   const rel = relative(resolvedRoot, fullPath);
   const escaped = rel === ".." || rel.startsWith("../") || rel.startsWith("..\\") || isAbsolute(rel);
   if (escaped) {
