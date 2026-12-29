@@ -686,11 +686,17 @@ function tryRealpathNearest(p: string): { real: string; remainder: string[] } | 
   }
 }
 
-/** Returns true if `filePath` resolves inside `root` (lexical + canonical symlink guard). */
+/** Returns true if `filePath` resolves inside `root` (cross-platform lexical + canonical symlink guard). */
 export function isInsideRepo(root: string, filePath: string): boolean {
   if (!filePath || filePath.includes("\0")) return false;
+  // Reject Windows drive-letter paths (e.g. C:\...) and UNC/network paths on all platforms
+  if (/^[A-Za-z]:/.test(filePath) || filePath.startsWith("\\\\") || filePath.startsWith("//")) {
+    return false;
+  }
+  const normalized = filePath.replace(/\\/g, "/");
+  if (normalized.startsWith("/")) return false;
   const resolvedRoot = resolve(root);
-  const resolvedPath = resolve(root, filePath);
+  const resolvedPath = resolve(root, normalized);
   if (!isLexicallyInside(resolvedRoot, resolvedPath)) return false;
 
   try {

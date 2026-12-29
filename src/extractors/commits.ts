@@ -2,6 +2,7 @@
 
 import { createHash } from "node:crypto";
 import { gitLog, gitDiff } from "../discovery/git.js";
+import { shouldInclude } from "../discovery/filters.js";
 import { estimateTokens } from "../pipeline/tokens.js";
 import type { Extractor, ExtractedPair, ExtractionContext, PairMetadata } from "../types.js";
 
@@ -14,11 +15,25 @@ export class CommitExtractor implements Extractor {
   async *extract(ctx: ExtractionContext): AsyncIterable<ExtractedPair> {
     const commits = await gitLog(ctx.repoPath, ctx.config.maxCommits);
 
+    const hasFilters = ctx.config.include.length > 0 || ctx.config.exclude.length > 0;
+
     for (const commit of commits) {
       if (commit.message.startsWith("Merge ")) continue;
       if (commit.message.length < 10) continue;
 
-      const diff = await gitDiff(ctx.repoPath, commit.sha);
+      let effectiveFiles = commit.files;
+      if (hasFilters) {
+        effectiveFiles = commit.files.filter((f) =>
+          shouldInclude(f, ctx.config.include, ctx.config.exclude)
+        );
+        if (effectiveFiles.length === 0) continue;
+      }
+
+      const diff = await gitDiff(
+        ctx.repoPath,
+        commit.sha,
+        hasFilters ? effectiveFiles : undefined
+      );
       if (!diff) continue;
 
       const trimmedDiff = trimDiff(diff, ctx.config.maxTokens);
@@ -32,7 +47,7 @@ export class CommitExtractor implements Extractor {
         id: `${baseId}-explain`,
         source: "commits",
         repo_name: ctx.repoName,
-        file: commit.files[0] || null,
+        file: effectiveFiles[0] || null,
         language: null,
         commit_sha: commit.sha,
         line_start: null,
@@ -45,7 +60,7 @@ export class CommitExtractor implements Extractor {
         has_docstring: false,
         has_tests: false,
         complexity: "medium",
-        quality_score: scoreCommit(commit, tokens),
+        quality_score: scoreCommit({ message: commit.message, files: effectiveFiles }, tokens),
         signal_type: "change_explanation",
       };
 
@@ -60,7 +75,7 @@ export class CommitExtractor implements Extractor {
       if (tokens <= ctx.config.maxTokens / 2) {
         yield {
           instruction: `Implement the following change: ${commit.message}`,
-          input: `Files affected: ${commit.files.join(", ")}`,
+          input: `Files affected: ${effectiveFiles.join(", ")}`,
           output: trimmedDiff,
           metadata: {
             ...explainMeta,
@@ -92,7 +107,8 @@ function scoreCommit(commit: { message: string; files: string[] }, tokens: numbe
 }
 
 function trimDiff(diff: string, maxTokens: number): string {
-  const maxChars = maxTokens * 4;
+  const marker = "... (diff truncated)";
+  const maxChars = Math.max(0, Math.floor(maxTokens * 3.8) - marker.length - 1);
   if (diff.length <= maxChars) return diff;
 
   const lines = diff.split("\n");
@@ -100,8 +116,8 @@ function trimDiff(diff: string, maxTokens: number): string {
   let charCount = 0;
 
   for (const line of lines) {
-    if (charCount + line.length > maxChars) {
-      result.push("... (diff truncated)");
+    if (charCount + line.length + 1 > maxChars) {
+      result.push(marker);
       break;
     }
     result.push(line);

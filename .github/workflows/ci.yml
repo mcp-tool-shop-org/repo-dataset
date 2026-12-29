@@ -80,7 +80,7 @@ jobs:
       # is newest on the day.
       - name: Coverage report for Codecov
         if: ${{ env.COVERAGE_LEG == 'true' }}
-        run: npx --yes c8@12.0.0 report --temp-directory "$RUNNER_TEMP/v8-coverage" --reporter=lcov --reporter=text-summary --report-dir coverage/c8 --check-coverage --lines 84
+        run: npx --yes c8@12.0.0 report --temp-directory "$RUNNER_TEMP/v8-coverage" --reporter=lcov --reporter=text-summary --report-dir coverage/c8 --check-coverage --lines 90
       # The codecov job below uploads what these two steps save; this job
       # never holds an OIDC token. Coverage is saved when the tests passed,
       # and test results whenever they ran, failures included, because a

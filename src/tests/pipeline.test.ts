@@ -4,6 +4,7 @@ import { mkdtemp, writeFile, mkdir, rm, readFile, stat } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { runPipeline, inspectPipeline } from "../pipeline/runner.js";
 import type { PipelineConfig } from "../types.js";
 
@@ -247,14 +248,50 @@ describe("runPipeline", () => {
     assert.ok(st2.isFile(), "Manifest should be a file");
   });
 
-  it("manifest has correct schema", async () => {
+  it("manifest has correct schema, dataset_sha256 digest, and does not leak host repoPath", async () => {
     const config = makeConfig(repoDir, { outputDir: join(repoDir, "output-manifest-schema") });
     const result = await runPipeline(config);
-    const manifest = JSON.parse(await readFile(result.manifestPath!, "utf-8"));
+    const manifestRaw = await readFile(result.manifestPath!, "utf-8");
+    const manifest = JSON.parse(manifestRaw);
+    const datasetRaw = await readFile(result.outputPath, "utf-8");
+    const expectedSha = createHash("sha256").update(datasetRaw, "utf-8").digest("hex");
+
     assert.equal(manifest.schema_version, "2");
     assert.equal(manifest.stats.total_pairs, result.pairsAfterBalance);
+    assert.equal(manifest.dataset_sha256, expectedSha, "dataset_sha256 must match written dataset.jsonl");
+    assert.equal("path" in manifest.source_repo, false, "source_repo must not leak raw filesystem path");
+    assert.ok(!manifestRaw.includes(repoDir), "_manifest.json must not leak raw local repoDir");
     assert.ok(manifest.extractors_used);
     assert.ok(manifest.format);
+  });
+
+  it("deterministic reservoir sampling produces identical output for same seed", async () => {
+    const out1 = join(repoDir, "output-det-1");
+    const out2 = join(repoDir, "output-det-2");
+    const r1 = await runPipeline(makeConfig(repoDir, { outputDir: out1, globalMaxPairs: 3, seed: 12345 }));
+    const r2 = await runPipeline(makeConfig(repoDir, { outputDir: out2, globalMaxPairs: 3, seed: 12345 }));
+
+    const d1 = await readFile(r1.outputPath, "utf-8");
+    const d2 = await readFile(r2.outputPath, "utf-8");
+    assert.equal(d1, d2, "Same seed must produce byte-identical dataset.jsonl");
+
+    const m1 = JSON.parse(await readFile(r1.manifestPath!, "utf-8"));
+    const m2 = JSON.parse(await readFile(r2.manifestPath!, "utf-8"));
+    assert.equal(m1.dataset_sha256, m2.dataset_sha256);
+  });
+
+  it("inspectPipeline matches runPipeline counts via shared helper", async () => {
+    const cfg = makeConfig(repoDir, { outputDir: join(repoDir, "output-parity"), seed: 42 });
+    const inspected = await inspectPipeline(cfg);
+    const ran = await runPipeline(cfg);
+
+    assert.equal(inspected.totalFiles, ran.totalFiles);
+    assert.equal(inspected.pairsExtracted, ran.pairsExtracted);
+    assert.equal(inspected.pairsAfterFilter, ran.pairsAfterFilter);
+    assert.equal(inspected.pairsAfterBalance, ran.pairsAfterBalance);
+    assert.equal(inspected.duplicatesRemoved, ran.duplicatesRemoved);
+    assert.equal(inspected.totalTokens, ran.totalTokens);
+    assert.deepEqual(inspected.byExtractor, ran.byExtractor);
   });
 
   it("completion format produces text/metadata lines", async () => {

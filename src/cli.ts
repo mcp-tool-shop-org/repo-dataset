@@ -56,18 +56,37 @@ function fail(code: string, message: string, hint: string): never {
 }
 
 // ── Arg parsing ──
+const BOOLEAN_FLAGS: ReadonlySet<string> = new Set([
+  "json",
+  "auto-balance",
+  "include-metadata",
+  "pipe-to-backpropagate",
+  "validate",
+  "stdout",
+  "help",
+  "version",
+  "embed",
+  "allow-incomplete",
+  "no-copy-images",
+  "no-synthetic",
+]);
+
 function hasFlag(args: string[], flag: string): boolean {
   return args.includes(`--${flag}`);
 }
 
 function getFlagValue(args: string[], flag: string): string | undefined {
   const prefix = `--${flag}=`;
-  for (const a of args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === "--") break;
     if (a.startsWith(prefix)) return a.slice(prefix.length);
-  }
-  const idx = args.indexOf(`--${flag}`);
-  if (idx !== -1 && idx + 1 < args.length && !args[idx + 1].startsWith("--")) {
-    return args[idx + 1];
+    if (a === `--${flag}`) {
+      if (i + 1 < args.length && !args[i + 1].startsWith("--")) {
+        return args[i + 1];
+      }
+      return undefined;
+    }
   }
   return undefined;
 }
@@ -75,13 +94,21 @@ function getFlagValue(args: string[], flag: string): string | undefined {
 function positionalArgs(args: string[]): string[] {
   const result: string[] = [];
   for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith("--")) {
-      const hasEquals = args[i].includes("=");
-      if (!hasEquals && i + 1 < args.length && !args[i + 1].startsWith("--")) {
+    const arg = args[i];
+    if (arg === "--") {
+      result.push(...args.slice(i + 1));
+      break;
+    }
+    if (arg.startsWith("--")) {
+      const hasEquals = arg.includes("=");
+      const flagName = hasEquals ? arg.slice(2, arg.indexOf("=")) : arg.slice(2);
+      if (!hasEquals && !BOOLEAN_FLAGS.has(flagName) && i + 1 < args.length && !args[i + 1].startsWith("--")) {
         i++;
       }
+    } else if (arg === "-h" || arg === "-V") {
+      continue;
     } else {
-      result.push(args[i]);
+      result.push(arg);
     }
   }
   return result;
@@ -91,11 +118,19 @@ function positionalArgs(args: string[]): string[] {
 function findPositionalIndex(args: string[], n: number): number {
   let count = 0;
   for (let i = 0; i < args.length; i++) {
-    if (args[i].startsWith("--")) {
-      const hasEquals = args[i].includes("=");
-      if (!hasEquals && i + 1 < args.length && !args[i + 1].startsWith("--")) {
+    const arg = args[i];
+    if (arg === "--") {
+      const idx = i + 1 + (n - count);
+      return idx < args.length ? idx : -1;
+    }
+    if (arg.startsWith("--")) {
+      const hasEquals = arg.includes("=");
+      const flagName = hasEquals ? arg.slice(2, arg.indexOf("=")) : arg.slice(2);
+      if (!hasEquals && !BOOLEAN_FLAGS.has(flagName) && i + 1 < args.length && !args[i + 1].startsWith("--")) {
         i++;
       }
+    } else if (arg === "-h" || arg === "-V") {
+      continue;
     } else {
       if (count === n) return i;
       count++;
@@ -306,6 +341,10 @@ async function cmdValidate(args: string[]): Promise<void> {
   }
 
   const report = await runValidation(resolved);
+  const passed = report.structural.pass && report.contamination.pass;
+  if (!passed) {
+    process.exitCode = 1;
+  }
 
   if (hasFlag(args, "json")) {
     console.log(JSON.stringify(report, null, 2));
@@ -482,6 +521,142 @@ async function cmdVisualInspect(args: string[]): Promise<void> {
   }
 }
 
+function hasTextInContent(content: unknown): boolean {
+  if (typeof content === "string") return content.trim().length > 0;
+  if (Array.isArray(content)) {
+    return content.some((part) => {
+      if (!part || typeof part !== "object" || Array.isArray(part)) return false;
+      const p = part as Record<string, unknown>;
+      return p.type === "text" && typeof p.text === "string" && p.text.trim().length > 0;
+    });
+  }
+  return false;
+}
+
+function hasImageInContent(content: unknown): boolean {
+  if (!Array.isArray(content)) return false;
+  return content.some((part) => {
+    if (!part || typeof part !== "object" || Array.isArray(part)) return false;
+    const p = part as Record<string, unknown>;
+    return p.type === "image" || p.type === "image_url";
+  });
+}
+
+function hasNonEmptyTurnOrText(field: unknown): boolean {
+  if (typeof field === "string") return field.trim().length > 0;
+  if (Array.isArray(field)) {
+    return field.some((item) => hasNonEmptyTurnOrText(item));
+  }
+  if (field && typeof field === "object") {
+    const rec = field as Record<string, unknown>;
+    if ("content" in rec && hasTextInContent(rec.content)) return true;
+    if (typeof rec.value === "string" && rec.value.trim().length > 0) return true;
+    if (typeof rec.text === "string" && rec.text.trim().length > 0) return true;
+  }
+  return false;
+}
+
+function inspectVisualRecord(obj: Record<string, unknown>): {
+  task: string;
+  hasExplicitBinding: boolean;
+  hasImage: boolean;
+  hasCanon: boolean;
+  hasJudgment: boolean;
+  triangleComplete: boolean;
+} {
+  const explicitBinding = obj.binding && typeof obj.binding === "object" && !Array.isArray(obj.binding)
+    ? (obj.binding as Record<string, unknown>)
+    : undefined;
+
+  // Infer task when stripped by framework-native exporters
+  let task: string;
+  if (typeof obj.task === "string" && obj.task) {
+    task = obj.task;
+  } else if (
+    (obj.chosen !== undefined && obj.rejected !== undefined) ||
+    obj.rejected_response !== undefined
+  ) {
+    task = "preference";
+  } else if (obj.positive_image !== undefined && obj.negative_image !== undefined) {
+    task = "contrastive";
+  } else if (obj.label !== undefined) {
+    task = "classify";
+  } else if (obj.scores !== undefined && typeof obj.scores === "object") {
+    task = "pointwise";
+  } else if (Array.isArray(obj.messages) || Array.isArray(obj.conversations) || typeof obj.query === "string") {
+    task = "sft";
+  } else {
+    task = "unknown";
+  }
+
+  if (explicitBinding) {
+    return {
+      task,
+      hasExplicitBinding: true,
+      hasImage: Boolean(explicitBinding.has_image),
+      hasCanon: Boolean(explicitBinding.has_canon),
+      hasJudgment: Boolean(explicitBinding.has_judgment),
+      triangleComplete: Boolean(explicitBinding.triangle_complete),
+    };
+  }
+
+  // Infer image presence across all framework-native & legacy visual schemas
+  const messages = Array.isArray(obj.messages) ? obj.messages : [];
+  const promptArr = Array.isArray(obj.prompt) ? obj.prompt : [];
+  const conversations = Array.isArray(obj.conversations) ? obj.conversations : [];
+
+  const hasImage =
+    (Array.isArray(obj.images) && obj.images.some((img) => typeof img === "string" && img.trim().length > 0)) ||
+    (typeof obj.image === "string" && obj.image.trim().length > 0) ||
+    (typeof obj.positive_image === "string" && obj.positive_image.trim().length > 0) ||
+    messages.some((m) => m && typeof m === "object" && hasImageInContent((m as Record<string, unknown>).content)) ||
+    promptArr.some((m) => m && typeof m === "object" && hasImageInContent((m as Record<string, unknown>).content));
+
+  // Infer prompt/canon presence
+  const hasCanon =
+    hasNonEmptyTurnOrText(obj.prompt) ||
+    (typeof obj.query === "string" && obj.query.trim().length > 0) ||
+    messages.some((m) => {
+      if (!m || typeof m !== "object" || Array.isArray(m)) return false;
+      const rec = m as Record<string, unknown>;
+      return (rec.role === "system" || rec.role === "user") && hasTextInContent(rec.content);
+    }) ||
+    conversations.some((c) => {
+      if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+      const rec = c as Record<string, unknown>;
+      return (rec.from === "human" || rec.from === "system" || rec.from === "user") &&
+        typeof rec.value === "string" && rec.value.trim().length > 0;
+    });
+
+  // Infer judgment presence
+  const hasJudgment =
+    (hasNonEmptyTurnOrText(obj.chosen) && hasNonEmptyTurnOrText(obj.rejected)) ||
+    (typeof obj.response === "string" && obj.response.trim().length > 0) ||
+    (typeof obj.completion === "string" && obj.completion.trim().length > 0) ||
+    obj.label !== undefined ||
+    (obj.scores !== undefined && typeof obj.scores === "object" && obj.scores !== null) ||
+    messages.some((m) => {
+      if (!m || typeof m !== "object" || Array.isArray(m)) return false;
+      const rec = m as Record<string, unknown>;
+      return rec.role === "assistant" && hasTextInContent(rec.content);
+    }) ||
+    conversations.some((c) => {
+      if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+      const rec = c as Record<string, unknown>;
+      return (rec.from === "gpt" || rec.from === "assistant") &&
+        typeof rec.value === "string" && rec.value.trim().length > 0;
+    });
+
+  return {
+    task,
+    hasExplicitBinding: false,
+    hasImage,
+    hasCanon,
+    hasJudgment,
+    triangleComplete: hasImage && hasCanon && hasJudgment,
+  };
+}
+
 async function cmdVisualValidate(args: string[]): Promise<void> {
   const positional = positionalArgs(args);
   const jsonlPath = positional[0];
@@ -501,8 +676,10 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   const lines = content.trim().split("\n").filter((l) => l.trim());
 
   let validLines = 0;
+  let invalidLines = 0;
   let triangleComplete = 0;
   let hasBindingField = 0;
+  let inferredBindingCount = 0;
   let totalUnits = 0;
   const taskCountsMap = new Map<string, number>();
   const extractorCountsMap = new Map<string, number>();
@@ -510,7 +687,10 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   for (const line of lines) {
     try {
       const parsed: unknown = JSON.parse(line);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        invalidLines++;
+        continue;
+      }
       const obj = parsed as Record<string, unknown>;
       validLines++;
       totalUnits++;
@@ -522,18 +702,19 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
         extractorCountsMap.set(meta.extractor, (extractorCountsMap.get(meta.extractor) ?? 0) + 1);
       }
 
-      const task = typeof obj.task === "string" && obj.task ? obj.task : "unknown";
-      taskCountsMap.set(task, (taskCountsMap.get(task) ?? 0) + 1);
+      const inspected = inspectVisualRecord(obj);
+      taskCountsMap.set(inspected.task, (taskCountsMap.get(inspected.task) ?? 0) + 1);
 
-      const binding = obj.binding && typeof obj.binding === "object" && !Array.isArray(obj.binding)
-        ? (obj.binding as Record<string, unknown>)
-        : undefined;
-      if (binding) {
+      if (inspected.hasExplicitBinding) {
         hasBindingField++;
-        if (binding.triangle_complete) triangleComplete++;
+      } else {
+        inferredBindingCount++;
+      }
+      if (inspected.triangleComplete) {
+        triangleComplete++;
       }
     } catch {
-      // invalid JSON line
+      invalidLines++;
     }
   }
   const taskCounts: Record<string, number> = Object.fromEntries(taskCountsMap);
@@ -541,13 +722,22 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
 
   const triangleRate = totalUnits > 0 ? Math.round((triangleComplete / totalUnits) * 100) : 0;
   const bindingRate = totalUnits > 0 ? Math.round((hasBindingField / totalUnits) * 100) : 0;
+  const pass = validLines > 0 && invalidLines === 0;
+
+  if (!pass) {
+    process.exitCode = 1;
+  }
 
   if (hasFlag(args, "json")) {
     console.log(JSON.stringify({
       file: resolved,
+      pass,
       totalLines: lines.length,
       validLines,
+      invalidLines,
       totalUnits,
+      hasBindingField,
+      inferredBindingCount,
       triangleComplete,
       triangleCompletionRate: triangleRate,
       taskCounts,
@@ -560,13 +750,18 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   log("═".repeat(52));
   log("");
   log(`  File: ${resolved}`);
-  log(`  Lines: ${lines.length}  |  Valid JSON: ${validLines}`);
+  log(`  Lines: ${lines.length}  |  Valid JSON: ${validLines}  |  Invalid: ${invalidLines}`);
   log("");
 
   log(`${CYAN}BINDING INTEGRITY${RESET}`);
-  log(`  Units with binding .......... ${hasBindingField}/${totalUnits} (${bindingRate}%)`);
+  log(`  Explicit binding field ...... ${hasBindingField}/${totalUnits} (${bindingRate}%)`);
+  if (inferredBindingCount > 0) {
+    log(`  Inferred (framework-native) . ${inferredBindingCount}/${totalUnits}`);
+  }
   log(`  Triangle complete ........... ${triangleComplete}/${totalUnits} (${triangleRate}%)`);
-  if (triangleRate < 70) {
+  if (!pass) {
+    warn(validLines === 0 ? "Dataset has no valid JSONL units" : `Found ${invalidLines} invalid JSONL line(s)`);
+  } else if (triangleRate < 70) {
     warn("Low triangle completion — many units missing image/canon/judgment");
   } else if (triangleRate >= 90) {
     ok("Triangle completion ≥ 90%");
@@ -579,9 +774,11 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   }
   log("");
 
-  log(`${CYAN}EXTRACTOR DISTRIBUTION${RESET}`);
-  for (const [ext, count] of Object.entries(extractorCounts)) {
-    log(`  ${ext.padEnd(18)} ${count}`);
+  if (Object.keys(extractorCounts).length > 0) {
+    log(`${CYAN}EXTRACTOR DISTRIBUTION${RESET}`);
+    for (const [ext, count] of Object.entries(extractorCounts)) {
+      log(`  ${ext.padEnd(18)} ${count}`);
+    }
   }
 }
 
@@ -605,6 +802,28 @@ function buildVisualConfig(repoPath: string, args: string[]): VisualPipelineConf
     ? parseFloatRate(minQualityStr, "min-quality")
     : undefined;
 
+  const maxPerTaskStr = getFlagValue(args, "max-per-task");
+  const maxPerTask = maxPerTaskStr !== undefined
+    ? parseIntFlag(maxPerTaskStr, "max-per-task")
+    : undefined;
+
+  const minResolutionStr = getFlagValue(args, "min-resolution");
+  const minResolution = minResolutionStr !== undefined
+    ? parseIntFlag(minResolutionStr, "min-resolution")
+    : undefined;
+
+  const maxResolutionStr = getFlagValue(args, "max-resolution");
+  const maxResolution = maxResolutionStr !== undefined
+    ? parseIntFlag(maxResolutionStr, "max-resolution")
+    : undefined;
+
+  if (minResolution !== undefined && maxResolution !== undefined && minResolution > maxResolution) {
+    fail("INVALID_FLAG", `--min-resolution (${minResolution}) cannot exceed --max-resolution (${maxResolution})`, "Ensure min-resolution <= max-resolution");
+  }
+
+  const seedStr = getFlagValue(args, "seed");
+  const seed = seedStr !== undefined ? parseSeedFlag(seedStr) : undefined;
+
   return {
     repoPath,
     repoName: getFlagValue(args, "repo-name") || basename(repoPath),
@@ -617,6 +836,10 @@ function buildVisualConfig(repoPath: string, args: string[]): VisualPipelineConf
     allowIncomplete: hasFlag(args, "allow-incomplete"),
     copyImages: !hasFlag(args, "no-copy-images"),
     ...(minQuality !== undefined && { minQuality }),
+    ...(maxPerTask !== undefined && { maxPerTask }),
+    ...(minResolution !== undefined && { minResolution }),
+    ...(maxResolution !== undefined && { maxResolution }),
+    ...(seed !== undefined && { seed }),
   };
 }
 
@@ -690,6 +913,7 @@ function cmdInfo(): void {
   log("  commits      Change explanation pairs from git history");
   log("  docs         Section-based pairs from markdown");
   log("  tests        Code-to-test generation pairs");
+  log("  config       Structured config file pairs (package.json, CI, Docker, etc.)");
   log("");
   log(`${CYAN}Balance:${RESET}`);
   log("  --auto-balance             Sensible defaults (code:3,tests:2,commits:1,docs:1)");
@@ -722,6 +946,10 @@ function cmdInfo(): void {
   log("  --no-copy-images           Don't copy images to output folder");
   log("  --no-synthetic             Skip synthetic pair generation");
   log("  --min-quality <0-1>        Drop visual units below this quality threshold");
+  log("  --max-per-task <n>         Cap visual training units per task type");
+  log("  --min-resolution <px>      Minimum image width/height in pixels (default: 32)");
+  log("  --max-resolution <px>      Maximum image width/height in pixels (default: 4096)");
+  log("  --seed <n>                 PRNG seed for deterministic sampling (default: 42)");
 }
 
 function printHelp(): void {
@@ -738,27 +966,44 @@ function printHelp(): void {
   log("  merge <f1> <f2> [...]    Deduplicate and merge multiple JSONL files");
   log("  info                     Show supported formats and extractors");
   log("");
-  log(`${CYAN}Flags:${RESET}`);
-  log("  --format <fmt>              Output: alpaca, sharegpt, openai, chatml, raw, completion, fim");
-  log("  --output <dir>              Output directory (default: ./dataset-output)");
-  log("  --extractors <list>         Comma-separated extractors (default: all)");
+  log(`${CYAN}Code Flags:${RESET}`);
+  log("  --format <fmt>              Output: alpaca, sharegpt, openai, chatml, raw, completion, fim (default: alpaca)");
+  log("  --output <dir>              Output directory, or '-' for stdout (default: ./dataset-output)");
+  log("  --repo-name <name>          Override detected repository name");
+  log("  --extractors <list>         Comma-separated extractors (default: code,commits,docs,tests; optional: config)");
   log("  --max-tokens <n>            Max tokens per example (default: 2048)");
   log("  --min-tokens <n>            Min tokens per example (default: 20)");
   log("  --commits <n>               Max commits to process (default: 100)");
-  log("  --include <glob>            Include only matching files");
-  log("  --exclude <glob>            Exclude matching files");
+  log("  --include <glob,...>        Include only matching files");
+  log("  --exclude <glob,...>        Exclude matching files");
   log("  --balance <ratios>          Signal balance (e.g., code:3,docs:1,tests:2)");
   log("  --auto-balance              Apply sensible balance defaults");
-  log("  --max-pairs <src:n,...>      Hard cap per source");
+  log("  --max-pairs <src:n,...>     Hard cap per source");
   log("  --global-max-pairs <n>      Memory cap on total pairs (default: 100000)");
+  log("  --seed <n>                  PRNG seed for deterministic sampling (default: 42)");
   log("  --fim-rate <0-1>            FIM transform probability (default: 0.5)");
+  log("  --fim-spm-rate <0-1>        FIM suffix-prefix-middle probability (default: 0.5)");
   log("  --include-metadata          Append metadata field to each JSONL line");
   log("  --pipe-to-backpropagate     Print backprop command after generation");
   log("  --validate                  Run validation on output after generation");
   log("  --stdout                    Write JSONL to stdout (progress goes to stderr)");
+  log("");
+  log(`${CYAN}Visual Flags:${RESET}`);
+  log("  --format <fmt>              Visual format (default: visual_universal; run 'info' for all 10)");
+  log("  --extractors <list>         Visual extractors (default: asset_record,comparison,constitution)");
+  log("  --embed                     Base64-encode images into JSONL");
+  log("  --allow-incomplete          Keep units with incomplete triangle");
+  log("  --no-copy-images            Don't copy images to output folder");
+  log("  --no-synthetic              Skip synthetic pair generation");
+  log("  --min-quality <0-1>         Drop visual units below quality threshold");
+  log("  --max-per-task <n>          Cap visual training units per task type");
+  log("  --min-resolution <px>       Minimum image dimension in pixels (default: 32)");
+  log("  --max-resolution <px>       Maximum image dimension in pixels (default: 4096)");
+  log("");
+  log(`${CYAN}General Flags:${RESET}`);
   log("  --json                      JSON output for automation");
-  log("  --help                      Show this help");
-  log("  --version                   Show version");
+  log("  --help, -h                  Show this help");
+  log("  --version, -V               Show version");
 }
 
 // ── Config ──
@@ -796,6 +1041,8 @@ async function buildConfig(repoPath: string, args: string[]): Promise<PipelineCo
 
   const includeStr = getFlagValue(args, "include");
   const excludeStr = getFlagValue(args, "exclude");
+  const seedStr = getFlagValue(args, "seed");
+  const seed = seedStr !== undefined ? parseSeedFlag(seedStr) : undefined;
 
   return {
     repoPath,
@@ -815,6 +1062,7 @@ async function buildConfig(repoPath: string, args: string[]): Promise<PipelineCo
     fimSpmRate: parseFloatRate(getFlagValue(args, "fim-spm-rate") || "0.5", "fim-spm-rate"),
     includeMetadata: hasFlag(args, "include-metadata"),
     globalMaxPairs: parseIntFlag(getFlagValue(args, "global-max-pairs") || "100000", "global-max-pairs"),
+    ...(seed !== undefined && { seed }),
   };
 }
 
@@ -822,6 +1070,14 @@ function parseIntFlag(raw: string, flag: string): number {
   const value = parseInt(raw, 10);
   if (!Number.isFinite(value) || value <= 0) {
     fail("INVALID_FLAG", `Invalid value for --${flag}: "${raw}"`, `--${flag} must be a positive integer`);
+  }
+  return value;
+}
+
+function parseSeedFlag(raw: string): number {
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 0) {
+    fail("INVALID_FLAG", `Invalid value for --seed: "${raw}"`, "--seed must be a non-negative integer");
   }
   return value;
 }
@@ -883,14 +1139,16 @@ function formatRatios(ratios: Partial<Record<ExtractorName, number>>): string {
 const args = process.argv.slice(2);
 const command = positionalArgs(args)[0] || "help";
 const commandIndex = findPositionalIndex(args, 0);
-const commandArgs = commandIndex !== -1 ? args.slice(commandIndex + 1) : args;
+const commandArgs = commandIndex !== -1
+  ? [...args.slice(0, commandIndex), ...args.slice(commandIndex + 1)]
+  : args;
 
-if (hasFlag(args, "version") || command === "--version" || command === "-V") {
+if (hasFlag(args, "version") || args.includes("-V")) {
   log(`repo-dataset ${PKG.version}`);
   process.exit(0);
 }
 
-if (hasFlag(args, "help") || command === "help" || command === "--help" || command === "-h") {
+if (hasFlag(args, "help") || args.includes("-h") || command === "help") {
   printHelp();
   process.exit(0);
 }
@@ -906,7 +1164,9 @@ try {
     case "visual": {
       const subCommand = positionalArgs(commandArgs)[0];
       const subCommandIndex = findPositionalIndex(commandArgs, 0);
-      const visualArgs = subCommandIndex !== -1 ? commandArgs.slice(subCommandIndex + 1) : commandArgs;
+      const visualArgs = subCommandIndex !== -1
+        ? [...commandArgs.slice(0, subCommandIndex), ...commandArgs.slice(subCommandIndex + 1)]
+        : commandArgs;
       if (subCommand === "generate") {
         await cmdVisualGenerate(visualArgs);
       } else if (subCommand === "inspect") {

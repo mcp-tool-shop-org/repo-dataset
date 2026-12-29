@@ -1,9 +1,10 @@
 /** Config/Schema extractor — extracts structured config files as dense training signal */
 
-import { readFile, readdir, stat } from "node:fs/promises";
-import { join, basename, relative, extname } from "node:path";
+import { readFile, readdir, realpath, stat } from "node:fs/promises";
+import { join, basename, relative, extname, resolve, isAbsolute } from "node:path";
 import { createHash } from "node:crypto";
 import { estimateTokens } from "../pipeline/tokens.js";
+import { shouldInclude, isVendored } from "../discovery/filters.js";
 import type { Extractor, ExtractedPair, ExtractionContext, PairMetadata, ExtractorSubType } from "../types.js";
 
 const EXTRACTOR_VERSION = "0.1.0";
@@ -164,8 +165,22 @@ interface ConfigFileEntry {
   size: number;
 }
 
-async function findConfigFiles(repoPath: string): Promise<ConfigFileEntry[]> {
+function isWithinRoot(canonicalRoot: string, targetRealPath: string): boolean {
+  const rel = relative(canonicalRoot, targetRealPath);
+  if (rel === "") return true;
+  if (isAbsolute(rel)) return false;
+  if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\")) return false;
+  return true;
+}
+
+async function findConfigFiles(
+  repoPath: string,
+  include: string[],
+  exclude: string[]
+): Promise<ConfigFileEntry[]> {
   const found: ConfigFileEntry[] = [];
+  const canonicalRoot = await realpath(repoPath).catch(() => resolve(repoPath));
+  const visitedDirs = new Set<string>([canonicalRoot]);
 
   async function walk(dirPath: string): Promise<void> {
     if (found.length >= MAX_CONFIGS_PER_REPO) return;
@@ -177,19 +192,57 @@ async function findConfigFiles(repoPath: string): Promise<ConfigFileEntry[]> {
       return;
     }
 
+    entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
     for (const entry of entries) {
       if (found.length >= MAX_CONFIGS_PER_REPO) return;
 
       const fullPath = join(dirPath, entry.name);
       const relPath = relative(repoPath, fullPath).replace(/\\/g, "/");
 
-      if (entry.isDirectory()) {
+      let isDir = entry.isDirectory();
+      let isFile = entry.isFile();
+      let targetPath = fullPath;
+
+      if (entry.isSymbolicLink()) {
+        let realTarget: string;
+        try {
+          realTarget = await realpath(fullPath);
+        } catch {
+          continue;
+        }
+        if (!isWithinRoot(canonicalRoot, realTarget)) continue;
+        try {
+          const targetStat = await stat(realTarget);
+          targetPath = realTarget;
+          isDir = targetStat.isDirectory();
+          isFile = targetStat.isFile();
+        } catch {
+          continue;
+        }
+      }
+
+      if (isDir) {
         if (ALWAYS_SKIP.has(entry.name)) continue;
+        if (isVendored(relPath + "/")) continue;
+        if (exclude.length > 0 && !shouldInclude(relPath, [], exclude)) continue;
+
+        let realDir: string;
+        try {
+          realDir = await realpath(targetPath);
+        } catch {
+          continue;
+        }
+        if (!isWithinRoot(canonicalRoot, realDir) || visitedDirs.has(realDir)) continue;
+        visitedDirs.add(realDir);
+
         await walk(fullPath);
-      } else if (entry.isFile() && isConfigFile(entry.name, relPath)) {
+      } else if (isFile && isConfigFile(entry.name, relPath)) {
+        if (!shouldInclude(relPath, include, exclude)) continue;
+
         let fileSize = 0;
         try {
-          const st = await stat(fullPath);
+          const st = await stat(targetPath);
           fileSize = st.size;
         } catch {
           continue;
@@ -213,7 +266,7 @@ export class ConfigExtractor implements Extractor {
   description = "Extracts structured config files as high-value training signal for config generation and explanation";
 
   async *extract(ctx: ExtractionContext): AsyncIterable<ExtractedPair> {
-    const configFiles = await findConfigFiles(ctx.repoPath);
+    const configFiles = await findConfigFiles(ctx.repoPath, ctx.config.include, ctx.config.exclude);
 
     for (const file of configFiles) {
       let content: string;

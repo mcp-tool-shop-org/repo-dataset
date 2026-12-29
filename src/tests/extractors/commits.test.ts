@@ -222,4 +222,56 @@ export function multiply(a: number, b: number): number {
     }
     await rm(dir, { recursive: true, force: true });
   });
+
+  it("honors config.exclude and config.include filters on commit files and diffs", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "commit-ext-filter-"));
+    gitExec(["init"], dir);
+    await writeFile(join(dir, "public.ts"), "export function pubAdd(a: number, b: number) {\n  return a + b;\n}\n");
+    await writeFile(join(dir, "secret.env"), "PRIVATE_MARKER_DO_NOT_LEAK=1234567890\n");
+    gitExec(["add", "-A"], dir);
+    gitExec(["-c", "user.email=test@test.com", "-c", "user.name=Test", "commit", "-m", "Add public helper and excluded env file"], dir);
+
+    // Exclude secret.env: commit still yields public.ts diff, without secret.env content
+    const infoExcl = await scanRepo(dir, [], ["*.env"]);
+    const cfgExcl = makeConfig(dir, { exclude: ["*.env"] });
+    const pairsExcl = await collectPairs(extractor, makeCtx(dir, infoExcl, cfgExcl));
+    assert.ok(pairsExcl.length > 0, "Should keep commit for non-excluded files");
+    for (const pair of pairsExcl) {
+      assert.ok(!pair.input.includes("PRIVATE_MARKER_DO_NOT_LEAK"), "Excluded file diff must not leak");
+      assert.ok(!pair.output.includes("PRIVATE_MARKER_DO_NOT_LEAK"), "Excluded file diff must not leak");
+      assert.notEqual(pair.metadata.file, "secret.env");
+    }
+
+    // Exclude everything touched: commit is skipped entirely
+    const infoNone = await scanRepo(dir, [], ["*.ts", "*.env"]);
+    const cfgNone = makeConfig(dir, { exclude: ["*.ts", "*.env"] });
+    const pairsNone = await collectPairs(extractor, makeCtx(dir, infoNone, cfgNone));
+    assert.equal(pairsNone.length, 0, "Commit touching only excluded files must be skipped");
+
+    // Include only *.ts
+    const infoIncl = await scanRepo(dir, ["*.ts"], []);
+    const cfgIncl = makeConfig(dir, { include: ["*.ts"] });
+    const pairsIncl = await collectPairs(extractor, makeCtx(dir, infoIncl, cfgIncl));
+    assert.ok(pairsIncl.length > 0);
+    for (const pair of pairsIncl) {
+      assert.equal(pair.metadata.file, "public.ts");
+      assert.ok(!pair.input.includes("PRIVATE_MARKER_DO_NOT_LEAK"));
+    }
+
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("truncates large diffs cleanly to stay within maxTokens", async () => {
+    const bigLines = Array.from({ length: 200 }, (_, i) => `export const VALUE_${i} = ${i};`).join("\n") + "\n";
+    const dir = await createSingleCommitRepo(
+      "Add large generated constants table for testing diff truncation behavior",
+      { "constants.ts": bigLines }
+    );
+    const info = await scanRepo(dir, [], []);
+    const config = makeConfig(dir, { maxTokens: 120, minTokens: 5 });
+    const pairs = await collectPairs(extractor, makeCtx(dir, info, config));
+    assert.ok(pairs.length >= 1);
+    assert.ok(pairs[0].input.includes("(diff truncated)"));
+    await rm(dir, { recursive: true, force: true });
+  });
 });

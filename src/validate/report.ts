@@ -5,7 +5,7 @@ import { createInterface } from "node:readline";
 import { validateStructural, type StructuralResult } from "./structural.js";
 import { validateDistribution, type DistributionResult, type ParsedPair } from "./distribution.js";
 import { validateContent, type ContentResult } from "./content.js";
-import { validateContamination, type ContaminationResult } from "./contamination.js";
+import { validateContamination, extractRecordText, type ContaminationResult } from "./contamination.js";
 import { computeScore, type ValidationScore } from "./scoring.js";
 import { estimateTokens } from "../pipeline/tokens.js";
 
@@ -34,24 +34,35 @@ export async function runValidation(jsonlPath: string): Promise<ValidationReport
       const parsed: unknown = JSON.parse(line);
       if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
       const obj = parsed as Record<string, unknown>;
+      const fullText = extractRecordText(obj);
       const text = typeof obj.text === "string"
         ? obj.text
         : typeof obj.output === "string"
           ? obj.output
-          : "";
-      const instruction = typeof obj.instruction === "string" ? obj.instruction : "";
+          : typeof obj.response === "string"
+            ? obj.response
+            : typeof obj.completion === "string"
+              ? obj.completion
+              : fullText;
+      const instruction = typeof obj.instruction === "string"
+        ? obj.instruction
+        : typeof obj.prompt === "string"
+          ? obj.prompt
+          : typeof obj.query === "string"
+            ? obj.query
+            : "";
       const meta = obj.metadata && typeof obj.metadata === "object" && !Array.isArray(obj.metadata)
         ? (obj.metadata as Record<string, unknown>)
         : undefined;
       const rawTokens = meta?.tokens;
       const tokens = typeof rawTokens === "number" && Number.isFinite(rawTokens) && rawTokens >= 0
         ? rawTokens
-        : estimateTokens(text || instruction);
+        : estimateTokens(fullText || text || instruction);
       const source = typeof meta?.source === "string" && meta.source ? meta.source : "unknown";
       const signalType = typeof meta?.signal_type === "string" && meta.signal_type ? meta.signal_type : null;
       const file = typeof meta?.file === "string" && meta.file ? meta.file : undefined;
 
-      pairs.push({ tokens, source, signalType, text, instruction });
+      pairs.push({ tokens, source, signalType, text, instruction, fullText });
       if (file) files.add(file);
     } catch {
       // Skip unparseable lines (already counted in structural)

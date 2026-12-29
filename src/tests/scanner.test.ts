@@ -2,7 +2,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { scanRepo } from "../discovery/scanner.js";
@@ -54,6 +54,7 @@ describe("scanRepo", () => {
       ...info.docFiles,
       ...info.testFiles,
     ].map((f) => f.relativePath);
+    assert.ok(allPaths.length > 0, "Include filter src/** must match files inside src/");
     for (const p of allPaths) {
       assert.ok(p.startsWith("src/"), `File ${p} should be under src/`);
     }
@@ -108,6 +109,36 @@ describe("scanRepo", () => {
       ].map((f) => f.relativePath);
       assert.ok(!allPaths.some((p) => p.includes(".git")), "Should skip .git directory");
       assert.ok(allPaths.some((p) => p.includes(".config")), "Should include other dot-prefix dirs");
+    });
+
+    it("sorts directory entries deterministically and skips symlinks escaping repo root", async () => {
+      const sortDir = await mkdtemp(join(tmpdir(), "scanner-sort-"));
+      const outsideDir = await mkdtemp(join(tmpdir(), "scanner-outside-"));
+      try {
+        await writeFile(join(sortDir, "z_file.ts"), "export const z = 1;");
+        await writeFile(join(sortDir, "a_file.ts"), "export const a = 1;");
+        await writeFile(join(sortDir, "m_file.ts"), "export const m = 1;");
+        await writeFile(join(outsideDir, "secret.ts"), "export const secret = true;");
+
+        // Attempt to create an escaping symlink (skip assertion if OS disallows symlinks without elevation)
+        let symlinkCreated = false;
+        try {
+          await symlink(join(outsideDir, "secret.ts"), join(sortDir, "escape.ts"));
+          symlinkCreated = true;
+        } catch {
+          symlinkCreated = false;
+        }
+
+        const info = await scanRepo(sortDir, [], []);
+        const rels = info.sourceFiles.map((f) => f.relativePath);
+        assert.deepEqual(rels, ["a_file.ts", "m_file.ts", "z_file.ts"]);
+        if (symlinkCreated) {
+          assert.ok(!rels.includes("escape.ts"), "Escaping symlink must not be scanned");
+        }
+      } finally {
+        await rm(sortDir, { recursive: true, force: true });
+        await rm(outsideDir, { recursive: true, force: true });
+      }
     });
   });
 });

@@ -16,7 +16,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "test": "node --enable-source-maps --test dist/tests/**/*.test.js",
+    "test": "node --enable-source-maps dist/tests/run-all.js",
     "typecheck": "tsc --noEmit",
     "verify": "npm run build && npm test",
     "prepublishOnly": "npm run verify"
