@@ -1,9 +1,11 @@
 /** Visual pipeline runner — scan → extract → validate → format → output */
 
+import { readFileSync, createWriteStream } from "node:fs";
 import { mkdir, writeFile, copyFile } from "node:fs/promises";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import { createWriteStream } from "node:fs";
+import { getHeadSha } from "../discovery/git.js";
 import { scanVisualRepo } from "./scanner.js";
 import { extractAssetRecords, extractComparisons, generateSyntheticPairs, extractConstitutionLinked, extractSetCoherence } from "./extractors.js";
 import { getVisualFormatter } from "./formatters.js";
@@ -16,9 +18,48 @@ interface VisualPipelineConfigExt extends VisualPipelineConfig {
   maxPerTask?: number;
   minResolution?: number;
   maxResolution?: number;
+  seed?: number;
 }
 
-const TOOL_VERSION = "1.1.0";
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const TOOL_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(join(resolve(__dirname, "..", ".."), "package.json"), "utf8")) as { version?: string };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+})();
+
+interface CollectedVisualUnits {
+  repoInfo: VisualRepoInfo;
+  allUnits: VisualTrainingUnit[];
+  balancedUnits: VisualTrainingUnit[];
+  droppedIncomplete: number;
+  invalidImages: number;
+  dedupCount: number;
+  qualityFilteredCount: number;
+  resolutionFilteredCount: number;
+  balancedDroppedCount: number;
+  minQuality: number;
+  minRes: number;
+  maxRes: number;
+  maxPerTask: number;
+  seed: number;
+  triangleCompletionRate: number;
+  taskCounts: Record<string, string>;
+}
+
+/** Deterministic PRNG (Mulberry32) for reproducible task balancing. */
+function createSeededRng(seed: number): () => number {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
 
 /** Write progress to stderr when output is not piped and --json is not active. */
 function progress(config: VisualPipelineConfig, msg: string): void {
@@ -27,21 +68,29 @@ function progress(config: VisualPipelineConfig, msg: string): void {
   process.stderr.write(msg + "\n");
 }
 
-export async function runVisualPipeline(config: VisualPipelineConfigExt): Promise<VisualPipelineResult> {
+async function collectAndFilterVisualUnits(
+  config: VisualPipelineConfigExt,
+  options: { embed: boolean; emitLogs: boolean },
+): Promise<CollectedVisualUnits> {
   // 1. Scan (with image validation + optional embedding)
-  progress(config, "Scanning visual repository...");
+  if (options.emitLogs) progress(config, "Scanning visual repository...");
   const repoInfo = await scanVisualRepo(config.repoPath, {
-    embed: config.embed,
+    embed: options.embed,
     validateImages: true,
   });
 
-  progress(config, `Found ${repoInfo.assets.length} assets, ${repoInfo.assets.filter(a => a.record_path).length} records, ${repoInfo.comparisons.length} comparisons`);
+  if (options.emitLogs) {
+    progress(
+      config,
+      `Found ${repoInfo.assets.length} assets, ${repoInfo.assets.filter((a) => a.record_path).length} records, ${repoInfo.comparisons.length} comparisons`,
+    );
+  }
 
   // 2. Build system prompt from repo name
   const systemPrompt = `You are a visual style judge for the ${config.repoName} project.`;
 
   // 3. Collect all training units
-  progress(config, "Extracting visual training data...");
+  if (options.emitLogs) progress(config, "Extracting visual training data...");
   const allUnits: VisualTrainingUnit[] = [];
 
   if (config.extractors.includes("asset_record")) {
@@ -80,10 +129,12 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   // 4. Triangle enforcement — drop incomplete units unless --allow-incomplete
   let droppedIncomplete = 0;
   let invalidImages = 0;
+  let triangleComplete = 0;
   const triangleFiltered: VisualTrainingUnit[] = [];
 
   for (const unit of allUnits) {
     if (!unit.imageRefs.every((r) => r.valid)) invalidImages++;
+    if (unit.binding.triangle_complete) triangleComplete++;
 
     if (!config.allowIncomplete && !unit.binding.triangle_complete) {
       droppedIncomplete++;
@@ -91,6 +142,10 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     }
     triangleFiltered.push(unit);
   }
+
+  const triangleCompletionRate = allUnits.length > 0
+    ? Math.round((triangleComplete / allUnits.length) * 100) / 100
+    : 0;
 
   // 4b. Dedup — exact dedup using SHA-256 of primary image ref + text content
   let dedupCount = 0;
@@ -107,24 +162,24 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     dedupFiltered.push(unit);
   }
 
-  if (dedupCount > 0) {
+  if (options.emitLogs && dedupCount > 0) {
     progress(config, `Deduped ${dedupCount} duplicate units`);
   }
 
   // 4c. Quality threshold — drop units below minQuality
   const minQuality = config.minQuality ?? 0.0;
   let qualityFilteredCount = 0;
-  const filteredUnits: VisualTrainingUnit[] = [];
+  const qualityFiltered: VisualTrainingUnit[] = [];
 
   for (const unit of dedupFiltered) {
     if (minQuality > 0 && unit.metadata.quality_score < minQuality) {
       qualityFilteredCount++;
       continue;
     }
-    filteredUnits.push(unit);
+    qualityFiltered.push(unit);
   }
 
-  if (qualityFilteredCount > 0) {
+  if (options.emitLogs && qualityFilteredCount > 0) {
     progress(config, `Filtered ${qualityFilteredCount} units below quality threshold ${minQuality}`);
   }
 
@@ -134,7 +189,7 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   let resolutionFilteredCount = 0;
   const resFiltered: VisualTrainingUnit[] = [];
 
-  for (const unit of filteredUnits) {
+  for (const unit of qualityFiltered) {
     const outsideRange = unit.imageRefs.some(
       (r) => r.valid && (r.width < minRes || r.height < minRes || r.width > maxRes || r.height > maxRes),
     );
@@ -145,13 +200,16 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     resFiltered.push(unit);
   }
 
-  if (resolutionFilteredCount > 0) {
+  if (options.emitLogs && resolutionFilteredCount > 0) {
     process.stderr.write(`Filtered ${resolutionFilteredCount} images outside resolution range [${minRes}-${maxRes}px]\n`);
   }
 
-  // 4e. Task balancing — cap each task type to prevent dataset skew
+  // 4e. Task balancing — cap each task type using deterministic seeded Fisher-Yates shuffle
   const maxPerTask = config.maxPerTask ?? 0; // 0 = disabled
+  const seed = config.seed ?? 42;
   let balancedUnits: VisualTrainingUnit[];
+  let balancedDroppedCount = 0;
+  const taskCounts: Record<string, string> = {};
 
   if (maxPerTask > 0) {
     const taskGroups = new Map<string, VisualTrainingUnit[]>();
@@ -164,18 +222,20 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
       arr.push(unit);
     }
 
+    const rng = createSeededRng(seed);
     balancedUnits = [];
-    const taskCounts: Record<string, string> = {};
+    const sortedTasks = [...taskGroups.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
-    for (const [task, units] of taskGroups) {
+    for (const task of sortedTasks) {
+      const units = taskGroups.get(task)!;
       if (units.length > maxPerTask) {
-        // Reservoir-sample down to cap: shuffle then slice
         const shuffled = [...units];
         for (let i = shuffled.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
+          const j = Math.floor(rng() * (i + 1));
           [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
         balancedUnits.push(...shuffled.slice(0, maxPerTask));
+        balancedDroppedCount += units.length - maxPerTask;
         taskCounts[task] = `${maxPerTask}/${units.length}`;
       } else {
         balancedUnits.push(...units);
@@ -183,10 +243,91 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
       }
     }
 
-    progress(config, `Balanced: ${Object.entries(taskCounts).map(([t, c]) => `${t}=${c}`).join(", ")}`);
+    if (options.emitLogs) {
+      progress(config, `Balanced: ${Object.entries(taskCounts).map(([t, c]) => `${t}=${c}`).join(", ")}`);
+    }
   } else {
     balancedUnits = resFiltered;
   }
+
+  return {
+    repoInfo,
+    allUnits,
+    balancedUnits,
+    droppedIncomplete,
+    invalidImages,
+    dedupCount,
+    qualityFilteredCount,
+    resolutionFilteredCount,
+    balancedDroppedCount,
+    minQuality,
+    minRes,
+    maxRes,
+    maxPerTask,
+    seed,
+    triangleCompletionRate,
+    taskCounts,
+  };
+}
+
+function buildWarnings(
+  collected: CollectedVisualUnits,
+  preferencePairs: number,
+  skippedUnits: number,
+  dryRun: boolean,
+): string[] {
+  const warnings: string[] = [];
+  const { repoInfo, droppedIncomplete, dedupCount, qualityFilteredCount, resolutionFilteredCount, balancedDroppedCount, minQuality, minRes, maxRes, invalidImages, triangleCompletionRate } = collected;
+  const suffix = dryRun ? " would be" : "";
+
+  if (repoInfo.yield.orphanAssets > 0) {
+    warnings.push(`${repoInfo.yield.orphanAssets} orphan assets (no metadata)`);
+  }
+  if (preferencePairs < 50) {
+    warnings.push(`Only ${preferencePairs} preference pairs (recommend 200+ for DPO)`);
+  }
+  if (repoInfo.yield.recordCoverage < 0.5) {
+    warnings.push(`Low record coverage: ${Math.round(repoInfo.yield.recordCoverage * 100)}%`);
+  }
+  if (skippedUnits > 0) {
+    warnings.push(`${skippedUnits} units skipped due to format/write errors`);
+  }
+  if (droppedIncomplete > 0) {
+    warnings.push(`${droppedIncomplete} units${suffix} dropped (incomplete triangle — use --allow-incomplete to keep)`);
+  }
+  if (dedupCount > 0) {
+    warnings.push(`${dedupCount} duplicate units${suffix} deduped`);
+  }
+  if (qualityFilteredCount > 0) {
+    warnings.push(`${qualityFilteredCount} units${suffix} filtered below quality threshold ${minQuality}`);
+  }
+  if (resolutionFilteredCount > 0) {
+    warnings.push(`${resolutionFilteredCount} units${suffix} filtered outside resolution range [${minRes}-${maxRes}px]`);
+  }
+  if (balancedDroppedCount > 0) {
+    warnings.push(`${balancedDroppedCount} units${suffix} dropped by maxPerTask=${collected.maxPerTask}`);
+  }
+  if (invalidImages > 0) {
+    warnings.push(`${invalidImages} units reference invalid/missing images`);
+  }
+  if (triangleCompletionRate < 0.7) {
+    warnings.push(`Low triangle completion: ${Math.round(triangleCompletionRate * 100)}% (target >90%)`);
+  }
+  return warnings;
+}
+
+function computeTrainability(written: number, preferencePairs: number): "good" | "marginal" | "insufficient" {
+  if (written < 50) return "insufficient";
+  if (written < 200 || preferencePairs < 50) return "marginal";
+  return "good";
+}
+
+export async function runVisualPipeline(config: VisualPipelineConfigExt): Promise<VisualPipelineResult> {
+  const collected = await collectAndFilterVisualUnits(config, {
+    embed: config.embed,
+    emitLogs: true,
+  });
+  const { repoInfo, balancedUnits } = collected;
 
   // 5. Format and write
   progress(config, `Writing ${config.format} output (${balancedUnits.length} units)...`);
@@ -194,6 +335,7 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   await mkdir(config.outputDir, { recursive: true });
   const outputPath = join(config.outputDir, "dataset.jsonl");
   const stream = createWriteStream(outputPath, { encoding: "utf-8" });
+  const datasetHash = createHash("sha256");
 
   let classificationPairs = 0;
   let preferencePairs = 0;
@@ -204,15 +346,17 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   // Track unique image paths for copying
   const imagePaths = new Set<string>();
 
-  await new Promise<void>((resolve, reject) => {
-    stream.on("error", reject);
+  await new Promise<void>((resolveWrite, rejectWrite) => {
+    stream.on("error", rejectWrite);
 
     for (const unit of balancedUnits) {
       try {
         const line = formatter.formatUnit(unit);
         if (!line) continue;
 
-        stream.write(line + "\n");
+        const chunk = line + "\n";
+        datasetHash.update(chunk);
+        stream.write(chunk);
         written++;
 
         if (unit.task === "classify") classificationPairs++;
@@ -229,8 +373,10 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
       }
     }
 
-    stream.end(() => resolve());
+    stream.end(() => resolveWrite());
   });
+
+  const datasetSha256 = datasetHash.digest("hex");
 
   // 6. Copy images to output folder (unless --embed or --no-copy-images)
   let imageDir: string | null = null;
@@ -252,81 +398,43 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     progress(config, `Copied ${imagePaths.size} images to output directory`);
   }
 
-  // 7. Compute triangle stats
-  const totalWithBinding = allUnits.length;
-  const triangleComplete = allUnits.filter((u) => u.binding.triangle_complete).length;
-  const triangleCompletionRate = totalWithBinding > 0
-    ? Math.round((triangleComplete / totalWithBinding) * 100) / 100
-    : 0;
-
-  // 8. Write manifest
+  // 7. Write manifest (no leaked local filesystem path)
+  const headSha = await getHeadSha(config.repoPath);
   const manifestPath = join(config.outputDir, "_manifest.json");
   await writeFile(manifestPath, JSON.stringify({
     schema_version: "3",
     tool_version: TOOL_VERSION,
     created_at: new Date().toISOString(),
     mode: "visual",
-    source_repo: { name: config.repoName, path: config.repoPath },
+    source_repo: { name: config.repoName, commit_sha: headSha },
+    dataset_sha256: datasetSha256,
     structure_tier: repoInfo.structureTier,
     format: config.format,
     extractors_used: config.extractors,
     synthetic_pairs: config.generateSyntheticPairs,
     embedded: config.embed,
+    seed: collected.seed,
     yield: repoInfo.yield,
     binding: {
-      triangle_completion_rate: triangleCompletionRate,
-      dropped_incomplete: droppedIncomplete,
-      invalid_images: invalidImages,
+      triangle_completion_rate: collected.triangleCompletionRate,
+      dropped_incomplete: collected.droppedIncomplete,
+      invalid_images: collected.invalidImages,
     },
     stats: {
       total_units: written,
       skipped_units: skippedUnits,
-      deduped_units: dedupCount,
-      quality_filtered_units: qualityFilteredCount,
-      resolution_filtered_units: resolutionFilteredCount,
+      deduped_units: collected.dedupCount,
+      quality_filtered_units: collected.qualityFilteredCount,
+      resolution_filtered_units: collected.resolutionFilteredCount,
+      balanced_dropped_units: collected.balancedDroppedCount,
       classification: classificationPairs,
       preference: preferencePairs,
       critique: critiquePairs,
     },
   }, null, 2));
 
-  // 9. Warnings + trainability
-  const warnings: string[] = [];
-  if (repoInfo.yield.orphanAssets > 0) {
-    warnings.push(`${repoInfo.yield.orphanAssets} orphan assets (no metadata)`);
-  }
-  if (preferencePairs < 50) {
-    warnings.push(`Only ${preferencePairs} preference pairs (recommend 200+ for DPO)`);
-  }
-  if (repoInfo.yield.recordCoverage < 0.5) {
-    warnings.push(`Low record coverage: ${Math.round(repoInfo.yield.recordCoverage * 100)}%`);
-  }
-  if (skippedUnits > 0) {
-    warnings.push(`${skippedUnits} units skipped due to format/write errors`);
-  }
-  if (droppedIncomplete > 0) {
-    warnings.push(`${droppedIncomplete} units dropped (incomplete triangle — use --allow-incomplete to keep)`);
-  }
-  if (dedupCount > 0) {
-    warnings.push(`Deduped ${dedupCount} duplicate units`);
-  }
-  if (qualityFilteredCount > 0) {
-    warnings.push(`Filtered ${qualityFilteredCount} units below quality threshold ${minQuality}`);
-  }
-  if (resolutionFilteredCount > 0) {
-    warnings.push(`Filtered ${resolutionFilteredCount} units outside resolution range [${minRes}-${maxRes}px]`);
-  }
-  if (invalidImages > 0) {
-    warnings.push(`${invalidImages} units reference invalid/missing images`);
-  }
-  if (triangleCompletionRate < 0.7) {
-    warnings.push(`Low triangle completion: ${Math.round(triangleCompletionRate * 100)}% (target >90%)`);
-  }
-
-  let trainability: "good" | "marginal" | "insufficient";
-  if (written < 50) trainability = "insufficient";
-  else if (written < 200 || preferencePairs < 50) trainability = "marginal";
-  else trainability = "good";
+  const warnings = buildWarnings(collected, preferencePairs, skippedUnits, false);
+  const trainability = computeTrainability(written, preferencePairs);
 
   return {
     structureTier: repoInfo.structureTier,
@@ -336,10 +444,10 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     preferencePairs,
     critiquePairs,
     totalTrainingUnits: written,
-    droppedIncomplete,
-    triangleCompletionRate,
+    droppedIncomplete: collected.droppedIncomplete,
+    triangleCompletionRate: collected.triangleCompletionRate,
     imagesEmbedded: config.embed,
-    invalidImages,
+    invalidImages: collected.invalidImages,
     skippedUnits,
     outputPath,
     manifestPath,
@@ -349,119 +457,37 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   };
 }
 
-/** Dry-run: returns stats without writing */
+/** Dry-run: returns exact stats matching runVisualPipeline without writing files */
 export async function inspectVisualPipeline(config: VisualPipelineConfigExt): Promise<VisualPipelineResult> {
-  const repoInfo = await scanVisualRepo(config.repoPath, {
+  const collected = await collectAndFilterVisualUnits(config, {
     embed: false,
-    validateImages: true,
+    emitLogs: false,
   });
-  const systemPrompt = `You are a visual style judge for the ${config.repoName} project.`;
+  const { repoInfo, balancedUnits } = collected;
+  const formatter = getVisualFormatter(config.format);
 
   let classificationPairs = 0;
   let preferencePairs = 0;
   let critiquePairs = 0;
-  let total = 0;
-  let droppedIncomplete = 0;
-  let invalidImages = 0;
-  let triangleComplete = 0;
+  let written = 0;
+  let skippedUnits = 0;
 
-  const units: VisualTrainingUnit[] = [];
+  for (const unit of balancedUnits) {
+    try {
+      const line = formatter.formatUnit(unit);
+      if (!line) continue;
+      written++;
 
-  if (config.extractors.includes("asset_record")) {
-    for (const unit of extractAssetRecords(repoInfo, systemPrompt)) {
-      units.push(unit);
-      total++;
       if (unit.task === "classify") classificationPairs++;
+      else if (unit.task === "preference" || unit.task === "contrastive") preferencePairs++;
       else if (unit.task === "critique") critiquePairs++;
+    } catch {
+      skippedUnits++;
     }
   }
 
-  if (config.extractors.includes("comparison")) {
-    for (const unit of extractComparisons(repoInfo, systemPrompt)) {
-      units.push(unit);
-      total++;
-      preferencePairs++;
-    }
-  }
-
-  if (config.generateSyntheticPairs) {
-    for (const { comparison, units: synUnits } of generateSyntheticPairs(repoInfo, systemPrompt)) {
-      repoInfo.comparisons.push(comparison);
-      for (const u of synUnits) {
-        units.push(u);
-        total++;
-        if (u.task === "preference" || u.task === "contrastive") preferencePairs++;
-      }
-    }
-    repoInfo.yield.syntheticComparisons = repoInfo.comparisons.filter((c) => c.source === "synthetic_status_pair").length;
-  }
-
-  if (config.extractors.includes("constitution")) {
-    for await (const unit of extractConstitutionLinked(repoInfo, systemPrompt)) {
-      units.push(unit);
-      total++;
-      critiquePairs++;
-    }
-  }
-
-  if (config.extractors.includes("set_coherence")) {
-    for (const unit of extractSetCoherence(repoInfo, systemPrompt)) {
-      units.push(unit);
-      total++;
-    }
-  }
-
-  // Dedup count for dry-run reporting
-  let dedupCount = 0;
-  const seenHashes = new Set<string>();
-  for (const unit of units) {
-    const hash = computeUnitHash(unit);
-    if (seenHashes.has(hash)) dedupCount++;
-    seenHashes.add(hash);
-  }
-
-  // Quality filter count for dry-run reporting
-  const minQuality = config.minQuality ?? 0.0;
-  let qualityFilteredCount = 0;
-
-  // Resolution filter count for dry-run reporting
-  const minRes = config.minResolution ?? 32;
-  const maxRes = config.maxResolution ?? 4096;
-  let resolutionFilteredCount = 0;
-
-  for (const unit of units) {
-    if (!unit.imageRefs.every((r) => r.valid)) invalidImages++;
-    if (unit.binding.triangle_complete) triangleComplete++;
-    else if (!config.allowIncomplete) droppedIncomplete++;
-    if (minQuality > 0 && unit.metadata.quality_score < minQuality) qualityFilteredCount++;
-    const outsideRange = unit.imageRefs.some(
-      (r) => r.valid && (r.width < minRes || r.height < minRes || r.width > maxRes || r.height > maxRes),
-    );
-    if (outsideRange) resolutionFilteredCount++;
-  }
-
-  const triangleCompletionRate = total > 0
-    ? Math.round((triangleComplete / total) * 100) / 100
-    : 0;
-
-  const warnings: string[] = [];
-  if (repoInfo.yield.orphanAssets > 0) warnings.push(`${repoInfo.yield.orphanAssets} orphan assets`);
-  if (preferencePairs < 50) warnings.push(`Only ${preferencePairs} preference pairs`);
-  if (droppedIncomplete > 0) warnings.push(`${droppedIncomplete} would be dropped (incomplete triangle)`);
-  if (dedupCount > 0) warnings.push(`${dedupCount} duplicate units would be deduped`);
-  if (qualityFilteredCount > 0) warnings.push(`${qualityFilteredCount} units would be filtered below quality threshold ${minQuality}`);
-  if (resolutionFilteredCount > 0) warnings.push(`${resolutionFilteredCount} units would be filtered outside resolution range [${minRes}-${maxRes}px]`);
-  if (invalidImages > 0) warnings.push(`${invalidImages} units reference invalid/missing images`);
-  if (triangleCompletionRate < 0.7) warnings.push(`Low triangle completion: ${Math.round(triangleCompletionRate * 100)}%`);
-
-  const written = config.allowIncomplete
-    ? total - dedupCount - qualityFilteredCount - resolutionFilteredCount
-    : total - droppedIncomplete - dedupCount - qualityFilteredCount - resolutionFilteredCount;
-
-  let trainability: "good" | "marginal" | "insufficient";
-  if (written < 50) trainability = "insufficient";
-  else if (written < 200 || preferencePairs < 50) trainability = "marginal";
-  else trainability = "good";
+  const warnings = buildWarnings(collected, preferencePairs, skippedUnits, true);
+  const trainability = computeTrainability(written, preferencePairs);
 
   return {
     structureTier: repoInfo.structureTier,
@@ -471,11 +497,11 @@ export async function inspectVisualPipeline(config: VisualPipelineConfigExt): Pr
     preferencePairs,
     critiquePairs,
     totalTrainingUnits: written,
-    droppedIncomplete,
-    triangleCompletionRate,
+    droppedIncomplete: collected.droppedIncomplete,
+    triangleCompletionRate: collected.triangleCompletionRate,
     imagesEmbedded: false,
-    invalidImages,
-    skippedUnits: 0,
+    invalidImages: collected.invalidImages,
+    skippedUnits,
     outputPath: "(dry run)",
     manifestPath: null,
     imageDir: null,

@@ -1,18 +1,19 @@
-# Coverage is reported here, never enforced. Both statuses are informational,
-# so no coverage number can block a merge, and neither names a fixed target.
-# The signal read on a pull request is patch coverage: how much of the lines
-# it changed the tests actually ran. The comment carries that and the test
-# results; the repository-wide percentage stays out of it.
+# Coverage checks are enforced on pull requests and pushes to main.
+# Patch coverage requires 80% of changed lines to be exercised by tests;
+# project coverage tracks the repo baseline with a 1% tolerance.
 coverage:
   status:
     project:
       default:
-        informational: true
+        target: auto
+        threshold: 1%
+        informational: false
     patch:
       default:
-        informational: true
+        target: 80%
+        informational: false
 
 comment:
   layout: "condensed_header, condensed_files, condensed_footer"
-  hide_project_coverage: true
+  hide_project_coverage: false
   require_changes: false

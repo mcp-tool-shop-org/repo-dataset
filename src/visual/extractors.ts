@@ -1,12 +1,23 @@
 /** Visual extractors — asset record, comparison, constitution linker, synthetic pairs */
 
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type {
   AssetRecord, ComparisonRecord, VisualRepoInfo, FileEntry, BindingReport, AssetImageInfo,
   VisualSignalType,
 } from "../types.js";
 
-const EXTRACTOR_VERSION = "1.1.0";
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const EXTRACTOR_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(join(resolve(__dirname, "..", ".."), "package.json"), "utf8")) as { version?: string };
+    return typeof pkg.version === "string" && pkg.version ? pkg.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+})();
 
 // ── Output record types ─���
 
@@ -81,6 +92,7 @@ function computeBinding(asset: AssetRecord, hasCanonText: boolean): BindingRepor
   const has_image = !!asset.image?.valid;
   const has_canon = hasCanonText || !!asset.canon_explanation || asset.canon_assertions.length > 0;
   const has_judgment = asset.status === "approved" || asset.status === "rejected" ||
+    asset.status === "borderline" ||
     asset.failure_modes.length > 0 || asset.must_have.length > 0;
   return {
     has_image,
@@ -97,7 +109,7 @@ function computePreferenceBinding(
 ): BindingReport {
   const has_image = !!(assetA?.image?.valid && assetB?.image?.valid);
   const has_canon = !!cmp.reasoning || cmp.rubric_citations.length > 0;
-  const has_judgment = cmp.chosen !== "tie" && Object.keys(cmp.criteria_scores).length > 0;
+  const has_judgment = cmp.chosen === "a" || cmp.chosen === "b";
   return {
     has_image,
     has_canon,
@@ -657,12 +669,33 @@ function buildCritique(asset: AssetRecord): string {
   return parts.join("\n");
 }
 
+interface ExtendedCanonAssertion {
+  rule_id: string;
+  rule_text?: string;
+  rule?: string;
+  category?: string;
+  verdict: string;
+  score?: number;
+  rationale?: string;
+  reviewer?: string;
+}
+
 function buildGroundedCritique(asset: AssetRecord, canon: string | null, rubric: string | null): string {
   const parts: string[] = [];
 
-  for (const assertion of asset.canon_assertions) {
-    const ruleText = assertion.rule_text || assertion.rule_id;
-    parts.push(`[${assertion.rule_id}] ${ruleText}: ${assertion.verdict.toUpperCase()}`);
+  for (const raw of asset.canon_assertions) {
+    const assertion = raw as unknown as ExtendedCanonAssertion;
+    const categoryTag = assertion.category ? ` (${assertion.category})` : "";
+    const ruleText = assertion.rule_text || assertion.rule;
+    const label = ruleText ? ` ${ruleText}` : "";
+    const verdict = String(assertion.verdict || "skip").toUpperCase();
+    const scorePart = typeof assertion.score === "number" && Number.isFinite(assertion.score)
+      ? ` (score: ${assertion.score})`
+      : "";
+    const rationalePart = assertion.rationale && assertion.rationale !== ruleText
+      ? ` — ${assertion.rationale}`
+      : "";
+    parts.push(`[${assertion.rule_id}]${categoryTag}${label}: ${verdict}${scorePart}${rationalePart}`);
   }
 
   if (asset.failure_modes.length > 0) {

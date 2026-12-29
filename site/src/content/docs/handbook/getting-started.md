@@ -11,7 +11,7 @@ sidebar:
 npm install -g @mcptoolshop/repo-dataset
 ```
 
-Requires Node.js 20 or later. Zero runtime dependencies. v1.2.0, 460 tests passing.
+Requires Node.js 20 or later. Zero runtime dependencies.
 
 ## The contamination check
 
@@ -70,7 +70,7 @@ Ten visual formats are supported, covering VLM fine-tuning shapes across the com
 
 ## Validate any JSONL file
 
-`validate` is standalone. It does not care whether repo-dataset produced the file — point it at any JSONL and get a grade.
+`validate` is standalone and read-only. It does not care whether repo-dataset produced the file — point it at any JSONL and get a grade. Secrets are redacted in the report, and the command exits non-zero on failure.
 
 ```bash
 repo-dataset validate ./external-dataset.jsonl
@@ -88,7 +88,7 @@ repo-dataset generate ./my-project --format chatml --validate
 
 ```bash
 repo-dataset generate ./my-project --format chatml --pipe-to-backpropagate
-backprop train --data ./my-project-dataset/dataset.jsonl --steps 300
+backprop train --data ./dataset-output/dataset.jsonl --steps 300
 ```
 
 Backpropagate auto-detects the format from field names. Use `chatml` for Mistral/Hermes, `alpaca` for LLaMA, `openai` for GPT-style training.

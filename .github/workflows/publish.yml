@@ -3,16 +3,23 @@ name: Publish
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to validate against package.json version (e.g. v1.2.2)'
+        required: false
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
@@ -38,10 +45,30 @@ jobs:
               process.exit(1);
             }
           ' "${NPM_VER}"
+      - name: Validate release tag matches package.json version
+        env:
+          EVENT_TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const rawTag = (process.env.EVENT_TAG || "").trim();
+            if (!rawTag) {
+              console.error("::error::No release tag or dispatch tag provided");
+              process.exit(1);
+            }
+            const tagVer = rawTag.replace(/^v/, "");
+            if (tagVer !== pkg.version) {
+              console.error(`::error::Release tag ${rawTag} (${tagVer}) does not match package.json version ${pkg.version}`);
+              process.exit(1);
+            }
+            console.log(`Validated release tag ${rawTag} === package.json ${pkg.version}`);
+          '
       - run: npm ci
       - run: npm run typecheck
       - run: npm run verify
       - run: npm audit --audit-level=high
       - name: Publish to npm with Sigstore provenance
         # Auth via npm Trusted Publishing (OIDC) - intentionally NO NODE_AUTH_TOKEN.
-        run: npm publish --access public --provenance
+        # --ignore-scripts prevents prepublishOnly from re-running npm run verify a second time.
+        run: npm publish --access public --provenance --ignore-scripts

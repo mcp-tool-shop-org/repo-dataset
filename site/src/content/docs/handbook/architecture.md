@@ -32,13 +32,14 @@ Repository → Scanner → Extractors → Quality Filter → Dedup → Balance �
 Visual Repo → Scanner → Image Validation → Extractors → Dedup → Quality Filter → Balance → Formatter → JSONL
 ```
 
-1. **Scanner** finds images (PNG/JPEG/WebP) + JSON records + comparison files + constitution docs
+1. **Scanner** finds images (PNG/JPEG/WebP, skipping `exports/` and `dataset-output/`) + JSON records (flat or nested `style-dataset-lab` format) + comparison files + constitution/rubric docs under `canon/` (recursive) and `docs/`
 2. **Image validation** parses headers, checks dimensions, detects truncation
 3. **Extractors** produce `VisualTrainingUnit` objects with messages + image refs
-4. **Dedup** removes exact-duplicate units by content hash
-5. **Quality filter** drops units below `--min-quality` and outside resolution bounds
-6. **Balance** caps per-task-type counts to prevent classification dominance
-7. **Formatter** serializes to one of 10 visual formats
+4. **Triangle filter** drops units missing image, canon, or judgment unless `--allow-incomplete`
+5. **Dedup** removes exact-duplicate units by content hash
+6. **Quality & resolution filter** drops units below `--min-quality` and outside `[--min-resolution, --max-resolution]`
+7. **Balance** caps per-task-type counts deterministically using `--max-per-task` and `--seed`
+8. **Formatter** serializes to one of 10 visual formats
 
 ### Binding Integrity
 
