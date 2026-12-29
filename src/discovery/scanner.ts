@@ -1,13 +1,21 @@
 /** Repo structure scanner — walks file tree, classifies files */
 
-import { readdir, stat } from "node:fs/promises";
-import { join, extname, basename, relative } from "node:path";
+import { readdir, realpath, stat } from "node:fs/promises";
+import { join, extname, basename, relative, resolve, isAbsolute } from "node:path";
 import { detectLanguage, isSourceFile, isDocFile } from "./languages.js";
-import { shouldInclude } from "./filters.js";
+import { shouldInclude, isVendored } from "./filters.js";
 import type { RepoInfo, FileEntry, LanguageStats } from "../types.js";
 
 /** VCS internals and OS junk — always skipped regardless of config */
 const ALWAYS_SKIP = new Set([".git", ".hg", ".svn", ".DS_Store"]);
+
+function isWithinRoot(canonicalRoot: string, targetRealPath: string): boolean {
+  const rel = relative(canonicalRoot, targetRealPath);
+  if (rel === "") return true;
+  if (isAbsolute(rel)) return false;
+  if (rel === ".." || rel.startsWith("../") || rel.startsWith("..\\")) return false;
+  return true;
+}
 
 export async function scanRepo(
   repoPath: string,
@@ -20,7 +28,10 @@ export async function scanRepo(
   const langCounts: Record<string, number> = {};
   let skippedOversized = 0;
 
-  await walkDir(repoPath, repoPath, include, exclude, (entry) => {
+  const canonicalRoot = await realpath(repoPath).catch(() => resolve(repoPath));
+  const visitedDirs = new Set<string>([canonicalRoot]);
+
+  await walkDir(repoPath, canonicalRoot, repoPath, include, exclude, visitedDirs, (entry) => {
     if (entry.size < 0) {
       // Sentinel: file was skipped for exceeding size limit
       skippedOversized++;
@@ -43,7 +54,7 @@ export async function scanRepo(
   const totalFiles = sourceFiles.length + docFiles.length + testFiles.length;
   const languages: LanguageStats[] = Object.entries(langCounts)
     .filter(([lang]) => lang !== "unknown")
-    .sort((a, b) => b[1] - a[1])
+    .sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
     .map(([language, fileCount]) => ({
       language,
       fileCount,
@@ -64,9 +75,11 @@ export async function scanRepo(
 
 async function walkDir(
   rootPath: string,
+  canonicalRoot: string,
   dirPath: string,
   include: string[],
   exclude: string[],
+  visitedDirs: Set<string>,
   onFile: (entry: FileEntry) => void
 ): Promise<void> {
   let entries;
@@ -76,21 +89,61 @@ async function walkDir(
     return;
   }
 
+  // Sort deterministically by code-point order so output is OS/filesystem independent
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
   for (const entry of entries) {
     const fullPath = join(dirPath, entry.name);
     const relativePath = relative(rootPath, fullPath).replace(/\\/g, "/");
 
-    if (entry.isDirectory()) {
-      // Skip VCS internals and OS junk unconditionally; let shouldInclude handle the rest
+    let isDir = entry.isDirectory();
+    let isFile = entry.isFile();
+    let targetPath = fullPath;
+
+    if (entry.isSymbolicLink()) {
+      let realTarget: string;
+      try {
+        realTarget = await realpath(fullPath);
+      } catch {
+        continue; // Broken symlink
+      }
+      if (!isWithinRoot(canonicalRoot, realTarget)) {
+        continue; // Symlink escapes repository root
+      }
+      let targetStat;
+      try {
+        targetStat = await stat(realTarget);
+      } catch {
+        continue;
+      }
+      targetPath = realTarget;
+      isDir = targetStat.isDirectory();
+      isFile = targetStat.isFile();
+    }
+
+    if (isDir) {
       if (ALWAYS_SKIP.has(entry.name) || entry.name === "node_modules") continue;
-      if (!shouldInclude(relativePath, include, exclude)) continue;
-      await walkDir(rootPath, fullPath, include, exclude, onFile);
-    } else if (entry.isFile()) {
+      if (isVendored(relativePath + "/")) continue;
+      if (exclude.length > 0 && !shouldInclude(relativePath, [], exclude)) continue;
+
+      let realDir: string;
+      try {
+        realDir = await realpath(targetPath);
+      } catch {
+        continue;
+      }
+      if (!isWithinRoot(canonicalRoot, realDir) || visitedDirs.has(realDir)) {
+        continue;
+      }
+      visitedDirs.add(realDir);
+
+      await walkDir(rootPath, canonicalRoot, fullPath, include, exclude, visitedDirs, onFile);
+    } else if (isFile) {
       if (!shouldInclude(relativePath, include, exclude)) continue;
 
       let fileSize = 0;
       try {
-        const st = await stat(fullPath);
+        const st = await stat(targetPath);
         fileSize = st.size;
       } catch {
         continue;
@@ -98,7 +151,6 @@ async function walkDir(
 
       // Skip very large files (>1MB likely not useful training data)
       if (fileSize > 1024 * 1024) {
-        // Emit sentinel (size = -1) so the caller can count skips
         onFile({ path: fullPath, relativePath, language: "unknown", size: -1 });
         continue;
       }

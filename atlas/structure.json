@@ -83,7 +83,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "94665ef63b1c9d4a6f382c74099cea721d43c66bd800c12a96128b7e6dd34f24",
+          "hash": "030b371264a4ad1132568b602557462ef3c48bb4fabad33967675d4f69ffe66f",
           "path": "CHANGELOG.md"
         },
         {
@@ -139,7 +139,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "5949cbf44a2d3aa382bb54dd65c232262fe0d800e9d6e24e925cb726a02f3e1a",
+          "hash": "f991ccdb1fe4fce1a9f97115d0e13ae90dd3145c7e35da89882db3e418f203d1",
           "path": "README.md"
         },
         {
@@ -175,11 +175,11 @@
           "path": "codecov.yml"
         },
         {
-          "hash": "409bf1829ed7642f533f2276fd20c3fed916d912f8fb245a19a19be3999c9f13",
+          "hash": "e7b5aeb9896a69c2cf035eabc1c2dbbfef0a8a2b5021238092f53d8e1cd05418",
           "path": "package-lock.json"
         },
         {
-          "hash": "aafae8faef4d5e9a29251818d8e02e0daf78bb6ff9ebb5cb135e82d7750ddfd5",
+          "hash": "fcea93a9c0be3ff53c824746c06c4124854d46e67f7ca94e15c8d077037573fa",
           "path": "package.json"
         },
         {
@@ -433,7 +433,7 @@
         },
         {
           "constantOnly": true,
-          "hash": "2d3b85aa55b0605fcf4ac2eb3b554b4cc14f2108957eb2e4ae4e32255c70d3f2",
+          "hash": "2856066e5c668e41024ca84b79e0c8a247cad160508d442cfbaf65c40f24b771",
           "importNames": [
             {
               "form": "import",
@@ -482,8 +482,8 @@
     },
     {
       "dynamicReads": 8,
-      "dynamicSpawns": 1,
-      "dynamicSpawnsInTests": 0,
+      "dynamicSpawns": 2,
+      "dynamicSpawnsInTests": 1,
       "dynamicWrites": 0,
       "entryPoints": [
         "src/cli.ts",
@@ -502,59 +502,59 @@
             {
               "in": "detectRepoName",
               "kind": "catch",
-              "line": 115
+              "line": 150
             },
             {
               "in": "cmdGenerate",
               "kind": "catch",
-              "line": 129
+              "line": 164
             },
             {
               "in": "cmdGenerate",
               "kind": "catch",
-              "line": 211
+              "line": 246
             },
             {
               "in": "cmdInspect",
               "kind": "catch",
-              "line": 244
+              "line": 279
             },
             {
               "in": "cmdValidate",
               "kind": "catch",
-              "line": 300
+              "line": 335
             },
             {
               "in": "cmdVisualGenerate",
               "kind": "catch",
-              "line": 391
+              "line": 430
             },
             {
               "in": "cmdVisualInspect",
               "kind": "catch",
-              "line": 440
+              "line": 479
             },
             {
               "in": "cmdVisualValidate",
               "kind": "catch",
-              "line": 494
+              "line": 669
             },
             {
               "in": "cmdVisualValidate",
               "kind": "catch",
-              "line": 535
+              "line": 716
             },
             {
               "in": "cmdMerge",
               "kind": "catch",
-              "line": 639
+              "line": 862
             },
             {
               "kind": "catch",
-              "line": 933
+              "line": 1193
             }
           ],
-          "hash": "2eddbe75f5508a9d8fc4784c5a10da5239ceeada27110fce672fbdb353898d31",
+          "hash": "3016689583038fd17973082ffee3e94cb53975c97210c6a665f5d151013f1825",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/errors.ts",
@@ -572,7 +572,7 @@
             {
               "calls": [
                 {
-                  "line": 133,
+                  "line": 168,
                   "name": "isGitRepo",
                   "target": {
                     "file": "src/discovery/git.ts"
@@ -588,7 +588,7 @@
                       }
                     }
                   ],
-                  "line": 767,
+                  "line": 1012,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -596,7 +596,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 768,
+                  "line": 1013,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -604,7 +604,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 774,
+                  "line": 1019,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -612,7 +612,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 775,
+                  "line": 1020,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -620,7 +620,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 782,
+                  "line": 1027,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -630,72 +630,80 @@
                 {
                   "inner": [
                     {
-                      "line": 38,
+                      "line": 67,
                       "name": "scanRepo",
                       "target": {
                         "file": "src/discovery/scanner.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 39,
+                      "line": 68,
                       "name": "getHeadSha",
                       "target": {
                         "file": "src/discovery/git.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 45,
+                      "line": 74,
                       "name": "getExtractors",
                       "target": {
                         "file": "src/extractors/registry.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 46,
-                      "name": "getFormatter",
-                      "target": {
-                        "file": "src/formatters/registry.ts"
-                      }
-                    },
-                    {
-                      "line": 72,
+                      "line": 97,
                       "name": "passesQuality",
                       "target": {
                         "file": "src/pipeline/quality.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 73,
+                      "line": 98,
                       "name": "isDuplicate",
                       "receiver": "Deduplicator",
                       "target": {
                         "file": "src/pipeline/dedup.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 104,
+                      "line": 124,
                       "name": "getStats",
                       "receiver": "Deduplicator",
                       "target": {
                         "file": "src/pipeline/dedup.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 116,
+                      "line": 136,
                       "name": "applyBalance",
                       "target": {
                         "file": "src/pipeline/balance.ts"
-                      }
+                      },
+                      "via": "collectAndBalancePairs"
                     },
                     {
-                      "line": 123,
+                      "line": 143,
                       "name": "assessTrainability",
                       "target": {
                         "file": "src/pipeline/balance.ts"
+                      },
+                      "via": "collectAndBalancePairs"
+                    },
+                    {
+                      "line": 200,
+                      "name": "getFormatter",
+                      "target": {
+                        "file": "src/formatters/registry.ts"
                       }
                     }
                   ],
-                  "line": 160,
+                  "line": 195,
                   "name": "runPipeline",
                   "target": {
                     "file": "src/pipeline/runner.ts"
@@ -711,42 +719,49 @@
                       }
                     },
                     {
-                      "line": 49,
+                      "line": 37,
+                      "name": "extractRecordText",
+                      "target": {
+                        "file": "src/validate/contamination.ts"
+                      }
+                    },
+                    {
+                      "line": 60,
                       "name": "estimateTokens",
                       "target": {
                         "file": "src/pipeline/tokens.ts"
                       }
                     },
                     {
-                      "line": 62,
+                      "line": 73,
                       "name": "validateDistribution",
                       "target": {
                         "file": "src/validate/distribution.ts"
                       }
                     },
                     {
-                      "line": 65,
+                      "line": 76,
                       "name": "validateContent",
                       "target": {
                         "file": "src/validate/content.ts"
                       }
                     },
                     {
-                      "line": 68,
+                      "line": 79,
                       "name": "validateContamination",
                       "target": {
                         "file": "src/validate/contamination.ts"
                       }
                     },
                     {
-                      "line": 72,
+                      "line": 83,
                       "name": "computeScore",
                       "target": {
                         "file": "src/validate/scoring.ts"
                       }
                     }
                   ],
-                  "line": 166,
+                  "line": 201,
                   "name": "runValidation",
                   "target": {
                     "file": "src/validate/report.ts"
@@ -761,14 +776,14 @@
             {
               "calls": [
                 {
-                  "line": 248,
+                  "line": 283,
                   "name": "isGitRepo",
                   "target": {
                     "file": "src/discovery/git.ts"
                   }
                 },
                 {
-                  "line": 767,
+                  "line": 1012,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -776,7 +791,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 768,
+                  "line": 1013,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -784,7 +799,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 774,
+                  "line": 1019,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -792,7 +807,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 775,
+                  "line": 1020,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -800,7 +815,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 782,
+                  "line": 1027,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -808,7 +823,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 259,
+                  "line": 294,
                   "name": "inspectPipeline",
                   "target": {
                     "file": "src/pipeline/runner.ts"
@@ -823,7 +838,7 @@
             {
               "calls": [
                 {
-                  "line": 308,
+                  "line": 343,
                   "name": "runValidation",
                   "target": {
                     "file": "src/validate/report.ts"
@@ -838,7 +853,7 @@
             {
               "calls": [
                 {
-                  "line": 590,
+                  "line": 787,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -846,7 +861,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 591,
+                  "line": 788,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -854,7 +869,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 403,
+                  "line": 442,
                   "name": "runVisualPipeline",
                   "target": {
                     "file": "src/visual/runner.ts"
@@ -869,7 +884,7 @@
             {
               "calls": [
                 {
-                  "line": 590,
+                  "line": 787,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -877,7 +892,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 591,
+                  "line": 788,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -885,7 +900,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 451,
+                  "line": 490,
                   "name": "inspectVisualPipeline",
                   "target": {
                     "file": "src/visual/runner.ts"
@@ -900,14 +915,14 @@
             {
               "calls": [
                 {
-                  "line": 590,
+                  "line": 787,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
                   }
                 },
                 {
-                  "line": 591,
+                  "line": 788,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -922,35 +937,35 @@
             {
               "calls": [
                 {
-                  "line": 767,
+                  "line": 1012,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 768,
+                  "line": 1013,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 774,
+                  "line": 1019,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 775,
+                  "line": 1020,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 782,
+                  "line": 1027,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -986,12 +1001,12 @@
             {
               "in": "getHeadSha",
               "kind": "catch",
-              "line": 14
+              "line": 17
             },
             {
               "in": "isGitRepo",
               "kind": "catch",
-              "line": 23
+              "line": 26
             },
             {
               "in": "gitLog",
@@ -1001,20 +1016,35 @@
             {
               "in": "gitDiff",
               "kind": "catch",
-              "line": 80
+              "line": 86
             },
             {
-              "in": "gitClone",
+              "in": "isAllowedCloneUrl",
               "kind": "catch",
-              "line": 93
+              "line": 106
             },
             {
               "in": "gitClone",
               "kind": "throw",
-              "line": 94
+              "line": 116
+            },
+            {
+              "in": "gitClone",
+              "kind": "throw",
+              "line": 124
+            },
+            {
+              "in": "gitClone",
+              "kind": "catch",
+              "line": 135
+            },
+            {
+              "in": "gitClone",
+              "kind": "throw",
+              "line": 136
             }
           ],
-          "hash": "245d2df7089575c73865eec549851894b1796c4b93fa366379a0cc3f6cc3ade7",
+          "hash": "869eed5851b5db7fb55b62c5d00331ffe081801c2cc9c0063e5d10328e4ef373",
           "importsFiles": [
             "src/errors.ts",
             "src/types.ts"
@@ -1038,15 +1068,30 @@
             {
               "in": "walkDir",
               "kind": "catch",
-              "line": 75
+              "line": 88
             },
             {
               "in": "walkDir",
               "kind": "catch",
-              "line": 95
+              "line": 107
+            },
+            {
+              "in": "walkDir",
+              "kind": "catch",
+              "line": 116
+            },
+            {
+              "in": "walkDir",
+              "kind": "catch",
+              "line": 132
+            },
+            {
+              "in": "walkDir",
+              "kind": "catch",
+              "line": 148
             }
           ],
-          "hash": "fc6e00577f53f824c74083dfef7027c40bfae5e62ece7b06c7ac06cc813e1ec8",
+          "hash": "435e1d5f107328114662cd31a8a2564b93f77f83ea5786026a05e9e1abd44542",
           "importOrder": [
             "src/discovery/languages.ts",
             "src/discovery/filters.ts",
@@ -1079,8 +1124,15 @@
           "path": "src/extractors/code.ts"
         },
         {
-          "hash": "eae12f1ddac7c583982c2455fcf94da432c24d1a80a9c519701a734511989e35",
+          "hash": "c37183b85a8bb97c76952aece4d681ac8ffece7454e07644a416a833a39bd6e7",
+          "importOrder": [
+            "src/discovery/git.ts",
+            "src/discovery/filters.ts",
+            "src/pipeline/tokens.ts",
+            "src/types.ts"
+          ],
           "importsFiles": [
+            "src/discovery/filters.ts",
             "src/discovery/git.ts",
             "src/pipeline/tokens.ts",
             "src/types.ts"
@@ -1092,21 +1144,42 @@
             {
               "in": "walk",
               "kind": "catch",
-              "line": 176
+              "line": 191
             },
             {
               "in": "walk",
               "kind": "catch",
-              "line": 194
+              "line": 211
+            },
+            {
+              "in": "walk",
+              "kind": "catch",
+              "line": 220
+            },
+            {
+              "in": "walk",
+              "kind": "catch",
+              "line": 233
+            },
+            {
+              "in": "walk",
+              "kind": "catch",
+              "line": 247
             },
             {
               "in": "extract",
               "kind": "catch",
-              "line": 222
+              "line": 275
             }
           ],
-          "hash": "753eda5ca540d80b11e2abb291360638937367542e261e475ef248711d497c44",
+          "hash": "ec38570ca28537767f26213cb150f3a1421637d8ab1f15c4df7a7489bf7a2f84",
+          "importOrder": [
+            "src/pipeline/tokens.ts",
+            "src/discovery/filters.ts",
+            "src/types.ts"
+          ],
           "importsFiles": [
+            "src/discovery/filters.ts",
             "src/pipeline/tokens.ts",
             "src/types.ts"
           ],
@@ -1169,16 +1242,6 @@
             "src/types.ts"
           ],
           "path": "src/extractors/registry.ts"
-        },
-        {
-          "exports": [
-            "buildBraceScopeMap",
-            "buildPythonScopeMap",
-            "classifyScope",
-            "stripStringsAndComments"
-          ],
-          "hash": "be26e73a5f03b3e6996d8c820cfde3c88aa8c0810ee5d90470deda4f4bd11c1f",
-          "path": "src/extractors/scope.ts"
         },
         {
           "failurePaths": [
@@ -1334,16 +1397,6 @@
           "path": "src/pipeline/balance.ts"
         },
         {
-          "exports": [
-            "chunkText"
-          ],
-          "hash": "91f47904b171d8949de47448818301987e9c167590fc208c6983651e2c94e494",
-          "importsFiles": [
-            "src/pipeline/tokens.ts"
-          ],
-          "path": "src/pipeline/chunker.ts"
-        },
-        {
           "hash": "6569e0686043d6e768bc86835531510c0e1aeb20d5603a0f70af6146e65594e3",
           "importsFiles": [
             "src/types.ts"
@@ -1371,25 +1424,20 @@
           "failurePaths": [
             {
               "kind": "catch",
-              "line": 25
+              "line": 26
             },
             {
-              "in": "runPipeline",
+              "in": "collectAndBalancePairs",
               "kind": "catch",
-              "line": 90
+              "line": 110
             },
             {
               "in": "runPipeline",
               "kind": "throw",
-              "line": 202
-            },
-            {
-              "in": "inspectPipeline",
-              "kind": "catch",
-              "line": 282
+              "line": 247
             }
           ],
-          "hash": "c801b46d66abafd8d0bfaa2877b39e66c75734b8eb1fdebc1a5b7f423d27437d",
+          "hash": "c5af2ccf73037e6594745277c5812b3ee32aa47f7b4b9e942023566a636d9397",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/discovery/scanner.ts",
@@ -1406,42 +1454,35 @@
             {
               "calls": [
                 {
-                  "line": 38,
+                  "line": 67,
                   "name": "scanRepo",
                   "target": {
                     "file": "src/discovery/scanner.ts"
                   }
                 },
                 {
-                  "line": 39,
+                  "line": 68,
                   "name": "getHeadSha",
                   "target": {
                     "file": "src/discovery/git.ts"
                   }
                 },
                 {
-                  "line": 45,
+                  "line": 74,
                   "name": "getExtractors",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 46,
-                  "name": "getFormatter",
-                  "target": {
-                    "file": "src/formatters/registry.ts"
-                  }
-                },
-                {
-                  "line": 72,
+                  "line": 97,
                   "name": "passesQuality",
                   "target": {
                     "file": "src/pipeline/quality.ts"
                   }
                 },
                 {
-                  "line": 73,
+                  "line": 98,
                   "name": "isDuplicate",
                   "receiver": "Deduplicator",
                   "target": {
@@ -1449,7 +1490,7 @@
                   }
                 },
                 {
-                  "line": 104,
+                  "line": 124,
                   "name": "getStats",
                   "receiver": "Deduplicator",
                   "target": {
@@ -1457,17 +1498,98 @@
                   }
                 },
                 {
-                  "line": 116,
+                  "line": 136,
                   "name": "applyBalance",
                   "target": {
                     "file": "src/pipeline/balance.ts"
                   }
                 },
                 {
-                  "line": 123,
+                  "line": 143,
                   "name": "assessTrainability",
                   "target": {
                     "file": "src/pipeline/balance.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "collectAndBalancePairs"
+            },
+            {
+              "calls": [
+                {
+                  "line": 67,
+                  "name": "scanRepo",
+                  "target": {
+                    "file": "src/discovery/scanner.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 68,
+                  "name": "getHeadSha",
+                  "target": {
+                    "file": "src/discovery/git.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 74,
+                  "name": "getExtractors",
+                  "target": {
+                    "file": "src/extractors/registry.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 97,
+                  "name": "passesQuality",
+                  "target": {
+                    "file": "src/pipeline/quality.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 98,
+                  "name": "isDuplicate",
+                  "receiver": "Deduplicator",
+                  "target": {
+                    "file": "src/pipeline/dedup.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 124,
+                  "name": "getStats",
+                  "receiver": "Deduplicator",
+                  "target": {
+                    "file": "src/pipeline/dedup.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 136,
+                  "name": "applyBalance",
+                  "target": {
+                    "file": "src/pipeline/balance.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 143,
+                  "name": "assessTrainability",
+                  "target": {
+                    "file": "src/pipeline/balance.ts"
+                  },
+                  "via": "collectAndBalancePairs"
+                },
+                {
+                  "line": 200,
+                  "name": "getFormatter",
+                  "target": {
+                    "file": "src/formatters/registry.ts"
                   }
                 }
               ],
@@ -1479,62 +1601,70 @@
             {
               "calls": [
                 {
-                  "line": 243,
+                  "line": 67,
                   "name": "scanRepo",
                   "target": {
                     "file": "src/discovery/scanner.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 244,
+                  "line": 68,
                   "name": "getHeadSha",
                   "target": {
                     "file": "src/discovery/git.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 245,
+                  "line": 74,
                   "name": "getExtractors",
                   "target": {
                     "file": "src/extractors/registry.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 266,
+                  "line": 97,
                   "name": "passesQuality",
                   "target": {
                     "file": "src/pipeline/quality.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 267,
+                  "line": 98,
                   "name": "isDuplicate",
                   "receiver": "Deduplicator",
                   "target": {
                     "file": "src/pipeline/dedup.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 294,
+                  "line": 124,
                   "name": "getStats",
                   "receiver": "Deduplicator",
                   "target": {
                     "file": "src/pipeline/dedup.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 304,
+                  "line": 136,
                   "name": "applyBalance",
                   "target": {
                     "file": "src/pipeline/balance.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 },
                 {
-                  "line": 311,
+                  "line": 143,
                   "name": "assessTrainability",
                   "target": {
                     "file": "src/pipeline/balance.ts"
-                  }
+                  },
+                  "via": "collectAndBalancePairs"
                 }
               ],
               "exported": true,
@@ -1561,15 +1691,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "b034f9da8edb1d8278e9e38d94d5a4421869feaac5437ec9db2fa5b12843e1a1",
-          "importsFiles": [
-            "src/pipeline/chunker.ts"
-          ],
-          "path": "src/tests/chunker.test.ts",
-          "testFramework": "node --test"
-        },
-        {
-          "hash": "619b863c8e7a2c41266a34515fc77a6f94e3cbbde2d92c0a8ef3081a304c84e6",
+          "hash": "11caba219dc7d4da08029d74efd16bd284df31bf7b54d14a7669c52f6c7575d8",
           "path": "src/tests/cli.test.ts",
           "spawns": [
             "src/cli.ts"
@@ -1603,8 +1725,6 @@
           "testFramework": "node --test"
         },
         {
-          "entry": "collectPairs",
-          "entryRule": 1,
           "hash": "d09f9a82ca2caa04d87ddd6b947f937fcb1be2073e0dbe39b244b913305a9949",
           "importOrder": [
             "src/extractors/code.ts",
@@ -1617,27 +1737,10 @@
             "src/types.ts"
           ],
           "path": "src/tests/extractors/code.test.ts",
-          "sequences": [
-            {
-              "calls": [
-                {
-                  "line": 17,
-                  "name": "extract",
-                  "target": null
-                }
-              ],
-              "exported": false,
-              "invokedAtTopLevel": true,
-              "isDefaultExport": false,
-              "name": "collectPairs"
-            }
-          ],
           "testFramework": "node --test"
         },
         {
-          "entry": "collectPairs",
-          "entryRule": 1,
-          "hash": "5b06bc2aee7ff517e6ac5cc25d180743d512437c666fbb4097597172277c76f2",
+          "hash": "d2596f3c00054797d256805a88c9b3975dc9ea8bd0d599f7acd1c2c342e09271",
           "importOrder": [
             "src/extractors/commits.ts",
             "src/discovery/scanner.ts",
@@ -1652,26 +1755,24 @@
             "src/extractors/config.ts"
           ],
           "path": "src/tests/extractors/commits.test.ts",
-          "sequences": [
-            {
-              "calls": [
-                {
-                  "line": 17,
-                  "name": "extract",
-                  "target": null
-                }
-              ],
-              "exported": false,
-              "invokedAtTopLevel": true,
-              "isDefaultExport": false,
-              "name": "collectPairs"
-            }
-          ],
           "testFramework": "node --test"
         },
         {
-          "entry": "collectPairs",
-          "entryRule": 1,
+          "hash": "ac9f983128b5d6cd4f6a3950050cfbf777e01fe319f19ff2d77af831031cad79",
+          "importOrder": [
+            "src/extractors/config.ts",
+            "src/discovery/scanner.ts",
+            "src/types.ts"
+          ],
+          "importsFiles": [
+            "src/discovery/scanner.ts",
+            "src/extractors/config.ts",
+            "src/types.ts"
+          ],
+          "path": "src/tests/extractors/config.test.ts",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "c7e29cd166e2e1da0511eef1e4326d95aa750cdc7071cafb7ef025fc00b214bd",
           "importOrder": [
             "src/extractors/docs.ts",
@@ -1684,26 +1785,9 @@
             "src/types.ts"
           ],
           "path": "src/tests/extractors/docs.test.ts",
-          "sequences": [
-            {
-              "calls": [
-                {
-                  "line": 17,
-                  "name": "extract",
-                  "target": null
-                }
-              ],
-              "exported": false,
-              "invokedAtTopLevel": true,
-              "isDefaultExport": false,
-              "name": "collectPairs"
-            }
-          ],
           "testFramework": "node --test"
         },
         {
-          "entry": "collectPairs",
-          "entryRule": 1,
           "hash": "b6c4a390d64e4072732369d8be23c37e69df6d714545a6c099a80e6208a1044e",
           "importOrder": [
             "src/extractors/tests.ts",
@@ -1716,21 +1800,6 @@
             "src/types.ts"
           ],
           "path": "src/tests/extractors/tests.test.ts",
-          "sequences": [
-            {
-              "calls": [
-                {
-                  "line": 17,
-                  "name": "extract",
-                  "target": null
-                }
-              ],
-              "exported": false,
-              "invokedAtTopLevel": true,
-              "isDefaultExport": false,
-              "name": "collectPairs"
-            }
-          ],
           "testFramework": "node --test"
         },
         {
@@ -1852,7 +1921,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "801037e0c43190933225281138e362771db32d7d39108ff9d0413a1e4cbe0094",
+          "hash": "5b852993e5bc7ca7ac0d4f29c17643b591d4a8e4e86e0408deedf404156b873f",
           "importNames": [
             {
               "form": "import",
@@ -1869,7 +1938,6 @@
           ],
           "importOrder": [
             "src/pipeline/tokens.ts",
-            "src/pipeline/chunker.ts",
             "src/discovery/filters.ts",
             "src/pipeline/dedup.ts",
             "src/pipeline/balance.ts",
@@ -1888,7 +1956,6 @@
             "src/discovery/filters.ts",
             "src/formatters/registry.ts",
             "src/pipeline/balance.ts",
-            "src/pipeline/chunker.ts",
             "src/pipeline/dedup.ts",
             "src/pipeline/tokens.ts",
             "src/types.ts",
@@ -1911,7 +1978,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "7dc35308da76eeefd632274a524547c0beb8172cbeee65728caa3222a03f5fd5",
+          "hash": "52750fe90889942354feac4140a5a43e9d800fd0ba87af0fc0404d833c325cb5",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/errors.ts"
@@ -1937,7 +2004,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "e5d491085d27ef37292b9e7df33105e247cf3f33bb7390176bab93cd8c2f3744",
+          "hash": "2d43e1b567824d9dbc7fc4cabbebb867940ed872ded9292038ef1ec8390a558d",
           "importsFiles": [
             "src/pipeline/runner.ts",
             "src/types.ts"
@@ -1967,19 +2034,18 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "567d2c771cff47631564a75fc35fcf5789d3cd283343fb2a69692b6418d4a322",
+          "entry": "collectTestFiles",
+          "entryRule": 1,
+          "hash": "012a588452d8304b5623f37c65f363802fe1479e1cd2f579feeafde6959bd145",
+          "path": "src/tests/run-all.ts",
+          "sequences": []
+        },
+        {
+          "hash": "1847b360c2b35121bc8e9d7f796d0bbf002c69640a69fb83a08bf8a4d16c146c",
           "importsFiles": [
             "src/discovery/scanner.ts"
           ],
           "path": "src/tests/scanner.test.ts",
-          "testFramework": "node --test"
-        },
-        {
-          "hash": "8fc1fba2bb7545df372fab09b67d1535fb92c1eaf01030d399d1c1be34826e65",
-          "importsFiles": [
-            "src/extractors/scope.ts"
-          ],
-          "path": "src/tests/scope.test.ts",
           "testFramework": "node --test"
         },
         {
@@ -1991,26 +2057,38 @@
           "testFramework": "node --test"
         },
         {
-          "entry": "makePair",
-          "entryRule": 1,
+          "hash": "ffd1dcf2a110fe5321f0a89b59e71538b033b3817c00dfb054eaba96d42e2b43",
+          "importOrder": [
+            "src/validate/contamination.ts",
+            "src/validate/report.ts",
+            "src/validate/distribution.ts"
+          ],
+          "importsFiles": [
+            "src/validate/contamination.ts",
+            "src/validate/distribution.ts",
+            "src/validate/report.ts"
+          ],
+          "path": "src/tests/validate/contamination.test.ts",
+          "spawns": [
+            "src/cli.ts"
+          ],
+          "testFramework": "node --test"
+        },
+        {
           "hash": "4fdc9b59af8b9dd0bf80ca97be7be6c7b54db98318fda4b46d38cb47107f71e1",
           "importsFiles": [
             "src/validate/content.ts",
             "src/validate/distribution.ts"
           ],
           "path": "src/tests/validate/content.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
-          "entry": "makePairs",
-          "entryRule": 1,
           "hash": "efe48639408b2c347b71f55577801a735e6a94fd4127358492f37d36817ca7b9",
           "importsFiles": [
             "src/validate/distribution.ts"
           ],
           "path": "src/tests/validate/distribution.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
@@ -2022,8 +2100,6 @@
           "testFramework": "node --test"
         },
         {
-          "entry": "makeStructural",
-          "entryRule": 1,
           "hash": "890de4789c64c668d78af3933a164520e18589f840cdb9a2b8852d96cfc69337",
           "importOrder": [
             "src/validate/scoring.ts",
@@ -2038,7 +2114,6 @@
             "src/validate/structural.ts"
           ],
           "path": "src/tests/validate/scoring.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
@@ -2050,8 +2125,6 @@
           "testFramework": "node --test"
         },
         {
-          "entry": "collect",
-          "entryRule": 1,
           "hash": "da2083b4fa80e08f3b30aca831b52132cc409a040ae6c681fadec5e5b3d49f89",
           "importOrder": [
             "src/visual/scanner.ts",
@@ -2064,12 +2137,9 @@
             "src/visual/scanner.ts"
           ],
           "path": "src/tests/visual/extractors.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
-          "entry": "makeClassifyUnit",
-          "entryRule": 1,
           "hash": "44e472cfb05efc70f1c9d59131736a43d689075de712d9422dd82cf4612888a1",
           "importOrder": [
             "src/visual/formatters.ts",
@@ -2080,23 +2150,17 @@
             "src/visual/formatters.ts"
           ],
           "path": "src/tests/visual/formatters.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
-          "entry": "makePng",
-          "entryRule": 1,
           "hash": "ccb129846eb10d28419e56a68b62618c7e1253594f40013ba1958e1e6a57fa77",
           "importsFiles": [
             "src/visual/image.ts"
           ],
           "path": "src/tests/visual/image.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
-          "entry": "makeVisualConfig",
-          "entryRule": 1,
           "hash": "5257b596ce0675d88e99286eeed8c79ad73a3a6a4abda384639a1d8c0db11fc0",
           "importOrder": [
             "src/visual/runner.ts",
@@ -2107,7 +2171,6 @@
             "src/visual/runner.ts"
           ],
           "path": "src/tests/visual/runner.test.ts",
-          "sequences": [],
           "testFramework": "node --test"
         },
         {
@@ -2119,17 +2182,19 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "c8eca31d66592ab879eb5cada3a6e179f5e61a2dca6baf30e509fdd74c0461d2",
+          "hash": "ab0ce2e6c6564c83b1957cf1cba119b2215b7cbbbfffcde55952aedaf61f4728",
           "path": "src/types.ts"
         },
         {
           "exports": [
             "benchmarkSignatures",
+            "extractRecordText",
             "piiScan",
+            "redactSensitiveText",
             "secretScan",
             "validateContamination"
           ],
-          "hash": "279855c98c243e22d6fc916cc5962ad594cf6c1548a03353299883fa77e1e9cd",
+          "hash": "88475e3d9d5b9112c0c86ef8eac1f912e43bc65d313041dd4a5feee80e61e818",
           "importsFiles": [
             "src/validate/distribution.ts"
           ],
@@ -2149,7 +2214,7 @@
           "exports": [
             "validateDistribution"
           ],
-          "hash": "984062551de9283927fc92a6a6993aaa6ad0d2a0a8c26dce6ec4d57d81678e87",
+          "hash": "aa2604d7a55d0612deec7f565de98b8ee4fb3c3c494ba996b5e1ec676fc4fa9e",
           "importsFiles": [
             "src/pipeline/tokens.ts"
           ],
@@ -2165,10 +2230,10 @@
             {
               "in": "runValidation",
               "kind": "catch",
-              "line": 56
+              "line": 67
             }
           ],
-          "hash": "d3c42b0dea461b159edcb37acf3fc9d5b83e2a96a7110bc73d3a0eb0c12593b5",
+          "hash": "574fc7de508d05f7bde29efb95e7b24357a305020db35f06f81e974c92f56a8d",
           "importsFiles": [
             "src/pipeline/tokens.ts",
             "src/validate/contamination.ts",
@@ -2189,35 +2254,42 @@
                   }
                 },
                 {
-                  "line": 49,
+                  "line": 37,
+                  "name": "extractRecordText",
+                  "target": {
+                    "file": "src/validate/contamination.ts"
+                  }
+                },
+                {
+                  "line": 60,
                   "name": "estimateTokens",
                   "target": {
                     "file": "src/pipeline/tokens.ts"
                   }
                 },
                 {
-                  "line": 62,
+                  "line": 73,
                   "name": "validateDistribution",
                   "target": {
                     "file": "src/validate/distribution.ts"
                   }
                 },
                 {
-                  "line": 65,
+                  "line": 76,
                   "name": "validateContent",
                   "target": {
                     "file": "src/validate/content.ts"
                   }
                 },
                 {
-                  "line": 68,
+                  "line": 79,
                   "name": "validateContamination",
                   "target": {
                     "file": "src/validate/contamination.ts"
                   }
                 },
                 {
-                  "line": 72,
+                  "line": 83,
                   "name": "computeScore",
                   "target": {
                     "file": "src/validate/scoring.ts"
@@ -2558,9 +2630,6 @@
       "outsideReads": 17,
       "outsideWrites": 9,
       "role": "code",
-      "testRunners": [
-        "node --test"
-      ],
       "testedBy": 33,
       "unresolvedSites": 0
     }
@@ -2699,7 +2768,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 77
+          "files": 76
         }
       ],
       "readers": [],
@@ -2715,76 +2784,11 @@
         },
         {
           "job": "test",
-          "path": "src/tests/extractors/code.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/extractors/commits.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/extractors/docs.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/extractors/tests.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/validate/content.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/validate/distribution.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/validate/report.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/validate/scoring.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/validate/structural.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/visual/extractors.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/visual/formatters.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/visual/image.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/visual/runner.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "test",
-          "path": "src/tests/visual/scanner.test.ts",
+          "path": "src/tests/run-all.ts",
           "runKind": "executes"
         }
       ],
-      "runsCount": 15,
+      "runsCount": 2,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -2796,30 +2800,7 @@
         "publishesTo": [],
         "releases": false
       },
-      "shellMissed": [
-        {
-          "base": "src/tests/",
-          "files": 20,
-          "platform": "linux",
-          "tests": true,
-          "twoStars": true
-        }
-      ],
       "stages": [],
-      "tests": [
-        {
-          "coverage": true,
-          "files": 14,
-          "job": "test",
-          "junit": true,
-          "runner": "node --test",
-          "step": "7",
-          "through": [
-            "npm run verify",
-            "npm test"
-          ]
-        }
-      ],
       "triggers": [
         {
           "event": "pull_request"
@@ -3093,7 +3074,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 77
+          "files": 76
         }
       ],
       "readers": [],
@@ -3109,76 +3090,11 @@
         },
         {
           "job": "publish",
-          "path": "src/tests/extractors/code.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/extractors/commits.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/extractors/docs.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/extractors/tests.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/validate/content.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/validate/distribution.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/validate/report.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/validate/scoring.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/validate/structural.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/visual/extractors.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/visual/formatters.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/visual/image.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/visual/runner.test.ts",
-          "runKind": "executes"
-        },
-        {
-          "job": "publish",
-          "path": "src/tests/visual/scanner.test.ts",
+          "path": "src/tests/run-all.ts",
           "runKind": "executes"
         }
       ],
-      "runsCount": 15,
+      "runsCount": 2,
       "secrets": [],
       "sends": {
         "deploysPages": false,
@@ -3199,28 +3115,7 @@
         ],
         "releases": false
       },
-      "shellMissed": [
-        {
-          "base": "src/tests/",
-          "files": 20,
-          "platform": "linux",
-          "tests": true,
-          "twoStars": true
-        }
-      ],
       "stages": [],
-      "tests": [
-        {
-          "files": 14,
-          "job": "publish",
-          "runner": "node --test",
-          "step": "5",
-          "through": [
-            "npm run verify",
-            "npm test"
-          ]
-        }
-      ],
       "triggers": [
         {
           "event": "release",
@@ -3396,10 +3291,34 @@
   "edges": [],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "f296bb6c11a6365289b5c0f3409e5646d8faa1fb",
-    "tracked": 140
+    "commit": "bb19119e90322c1ea68be0191f8ffb52f0b53294",
+    "tracked": 139
   },
   "landings": [
+    {
+      "readers": [
+        {
+          "by": "src/tests/extractors/config.test.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": ".github",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "src/tests/extractors/config.test.ts",
+          "call": "get",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": ".github/workflows/ci.yml",
+      "writers": []
+    },
     {
       "readers": [
         {
@@ -3450,6 +3369,18 @@
         },
         {
           "by": "src/tests/cli.test.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "src/tests/extractors/config.test.ts",
+          "call": "get",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
+          "by": "src/tests/extractors/config.test.ts",
           "call": "literal",
           "confidence": "ast",
           "fromTests": true
@@ -3506,6 +3437,18 @@
     {
       "readers": [
         {
+          "by": "src/tests/run-all.ts",
+          "call": "readdirSync",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "src/tests",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "src/tests/extractors/code.test.ts",
           "call": "literal",
           "confidence": "ast",
@@ -3536,6 +3479,12 @@
     {
       "readers": [
         {
+          "by": "src/tests/cli.test.ts",
+          "call": "literal",
+          "confidence": "ast",
+          "fromTests": true
+        },
+        {
           "by": "src/tests/visual/extractors.test.ts",
           "call": "literal",
           "confidence": "ast",
@@ -3556,6 +3505,18 @@
       ],
       "target": "src/tests/fixtures/visual-corpus",
       "writers": []
+    },
+    {
+      "readers": [
+        {
+          "by": "src/tests/extractors/config.test.ts",
+          "call": "get",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "tsconfig.json",
+      "writers": []
     }
   ],
   "manifests": [
@@ -3564,7 +3525,7 @@
       "path": "package.json",
       "role": "root",
       "roleFrom": "the root manifest",
-      "version": "1.2.1"
+      "version": "1.2.2"
     },
     {
       "name": "site",
@@ -3676,19 +3637,23 @@
       "name": "@mcptoolshop/repo-dataset",
       "purl": "pkg:npm/%40mcptoolshop/repo-dataset",
       "repository": "https://github.com/mcp-tool-shop-org/repo-dataset",
-      "version": "1.2.1"
+      "version": "1.2.2"
     }
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 50,
+  "testFiles": 51,
   "testsNotRun": [
     "src/tests/balance.test.ts",
-    "src/tests/chunker.test.ts",
     "src/tests/cli.test.ts",
     "src/tests/completion.test.ts",
     "src/tests/dedup.test.ts",
     "src/tests/errors.test.ts",
+    "src/tests/extractors/code.test.ts",
+    "src/tests/extractors/commits.test.ts",
+    "src/tests/extractors/config.test.ts",
+    "src/tests/extractors/docs.test.ts",
+    "src/tests/extractors/tests.test.ts",
     "src/tests/filters.test.ts",
     "src/tests/fim.test.ts",
     "src/tests/formatters.test.ts",
@@ -3700,8 +3665,18 @@
     "src/tests/quality.test.ts",
     "src/tests/registry.test.ts",
     "src/tests/scanner.test.ts",
-    "src/tests/scope.test.ts",
-    "src/tests/tokens.test.ts"
+    "src/tests/tokens.test.ts",
+    "src/tests/validate/contamination.test.ts",
+    "src/tests/validate/content.test.ts",
+    "src/tests/validate/distribution.test.ts",
+    "src/tests/validate/report.test.ts",
+    "src/tests/validate/scoring.test.ts",
+    "src/tests/validate/structural.test.ts",
+    "src/tests/visual/extractors.test.ts",
+    "src/tests/visual/formatters.test.ts",
+    "src/tests/visual/image.test.ts",
+    "src/tests/visual/runner.test.ts",
+    "src/tests/visual/scanner.test.ts"
   ],
   "unassigned": []
 }

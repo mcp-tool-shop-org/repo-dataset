@@ -57,7 +57,7 @@ export function validateDistribution(pairs: ParsedPair[]): DistributionResult {
   // Source entropy
   const sourceProbs = [...sourceCounts.values()].map((c) => c / pairs.length);
   const sourceEntropy = shannonEntropy(sourceProbs);
-  const sourceEntropyMax = Math.log2(sourceCounts.size) || 1;
+  const sourceEntropyMax = sourceCounts.size > 1 ? Math.log2(sourceCounts.size) : 1;
 
   // Signal types
   const signalCounts = new Map<string, number>();
@@ -67,7 +67,7 @@ export function validateDistribution(pairs: ParsedPair[]): DistributionResult {
   const signalTypes: Record<string, number> = Object.fromEntries(signalCounts.entries());
   const signalProbs = [...signalCounts.values()].map((c) => c / pairs.length);
   const signalEntropy = shannonEntropy(signalProbs);
-  const signalEntropyMax = Math.log2(signalCounts.size) || 1;
+  const signalEntropyMax = signalCounts.size > 1 ? Math.log2(signalCounts.size) : 1;
 
   // Dominant source
   let dominantSource: string | null = null;
@@ -97,6 +97,8 @@ export interface ParsedPair {
   signalType: string | null;
   text: string;
   instruction: string;
+  /** Full concatenated text across all fields (used by contamination scanner) */
+  fullText?: string;
 }
 
 function percentile(sorted: number[], p: number): number {

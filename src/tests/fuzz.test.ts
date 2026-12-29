@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { estimateTokens } from "../pipeline/tokens.js";
-import { chunkText } from "../pipeline/chunker.js";
 import { shouldInclude, isBinary, isVendored, isGenerated } from "../discovery/filters.js";
 import { Deduplicator } from "../pipeline/dedup.js";
 import { applyBalance } from "../pipeline/balance.js";
@@ -83,33 +82,6 @@ describe("property-based fuzzing (fast-check)", () => {
         else assert.ok(result >= 1);
       }),
       { numRuns: 300 },
-    );
-  });
-
-  it("chunkText terminates and respects bounds for arbitrary text, maxTokens, and overlapLines", () => {
-    fc.assert(
-      fc.property(
-        fc.string({ maxLength: 800 }),
-        fc.oneof(fc.integer({ min: -5, max: 300 }), fc.constant(NaN), fc.constant(Infinity)),
-        fc.oneof(fc.integer({ min: -5, max: 20 }), fc.constant(NaN)),
-        (text, maxTokens, overlapLines) => {
-          const chunks = chunkText(text, maxTokens, overlapLines);
-          assert.ok(Array.isArray(chunks));
-          if (!Number.isFinite(maxTokens) || maxTokens <= 0 || !text) {
-            assert.equal(chunks.length, 0);
-            return;
-          }
-          const lineCount = text.split("\n").length;
-          for (const chunk of chunks) {
-            assert.ok(chunk.text.trim().length > 0);
-            assert.ok(chunk.startLine >= 0);
-            assert.ok(chunk.endLine >= chunk.startLine);
-            assert.ok(chunk.endLine < lineCount);
-            assert.ok(Number.isFinite(chunk.tokens) && chunk.tokens > 0);
-          }
-        },
-      ),
-      { numRuns: 250 },
     );
   });
 

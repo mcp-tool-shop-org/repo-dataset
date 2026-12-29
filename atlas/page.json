@@ -17,46 +17,95 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 4,
+      "added": 3,
       "assigned": 0,
-      "changed": 18,
+      "changed": 21,
       "moved": 0,
       "parts": 3,
-      "removed": 0,
+      "removed": 4,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI's push trigger now also names `package-lock.json`.",
+        "sentence": "CI now also runs src/tests/run-all.ts.",
         "subjects": [
-          ".github/workflows/ci.yml"
+          ".github/workflows/ci.yml",
+          "src/tests/run-all.ts"
         ]
       },
       {
         "kind": "door",
-        "sentence": "OpenSSF Scorecard (.github/workflows/scorecard.yml) is a new door. It starts on a `branch_protection_rule` event; on a schedule (`47 12 * * 4`), Thursday at 12:47 UTC; or by hand. It runs no file this map can see.",
+        "sentence": "CI no longer runs src/tests/extractors/code.test.ts, src/tests/extractors/commits.test.ts, src/tests/extractors/docs.test.ts and 11 more.",
         "subjects": [
-          ".github/workflows/scorecard.yml"
+          ".github/workflows/ci.yml",
+          "src/tests/extractors/code.test.ts",
+          "src/tests/extractors/commits.test.ts",
+          "src/tests/extractors/docs.test.ts",
+          "src/tests/extractors/tests.test.ts",
+          "src/tests/validate/content.test.ts",
+          "src/tests/validate/distribution.test.ts",
+          "src/tests/validate/report.test.ts",
+          "src/tests/validate/scoring.test.ts",
+          "src/tests/validate/structural.test.ts",
+          "src/tests/visual/extractors.test.ts",
+          "src/tests/visual/formatters.test.ts",
+          "src/tests/visual/image.test.ts",
+          "src/tests/visual/runner.test.ts",
+          "src/tests/visual/scanner.test.ts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "Publish now also runs src/tests/run-all.ts.",
+        "subjects": [
+          ".github/workflows/publish.yml",
+          "src/tests/run-all.ts"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "And 1 more change to a door.",
+        "subjects": []
+      },
+      {
+        "kind": "landing",
+        "sentence": ".github/ is now read by src/tests/extractors/config.test.ts.",
+        "subjects": [
+          ".github/",
+          "src/tests/extractors/config.test.ts"
         ]
       },
       {
         "kind": "landing",
-        "sentence": "site/ is now read by CONTRIBUTING.md.",
+        "sentence": ".github/workflows/ci.yml is now read by src/tests/extractors/config.test.ts.",
         "subjects": [
-          "site/",
-          "CONTRIBUTING.md"
+          ".github/workflows/ci.yml",
+          "src/tests/extractors/config.test.ts"
         ]
       },
       {
+        "kind": "landing",
+        "sentence": "package.json is now also read by src/tests/extractors/config.test.ts.",
+        "subjects": [
+          "package.json",
+          "src/tests/extractors/config.test.ts"
+        ]
+      },
+      {
+        "kind": "landing",
+        "sentence": "And 3 more new writers and readers of places.",
+        "subjects": []
+      },
+      {
         "kind": "counts",
-        "sentence": "4 files added and 18 changed content, across 3 parts.",
+        "sentence": "3 files added, 4 removed and 21 changed content, across 3 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "588c86a9e262fd24c2e37861dccd200ce204a66c",
-      "generatedAt": "2026-12-05T18:21:44.908Z"
+      "commit": "f296bb6c11a6365289b5c0f3409e5646d8faa1fb",
+      "generatedAt": "2026-12-08T18:20:08.977Z"
     },
     "unchanged": false
   },
@@ -65,9 +114,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "f296bb6c11a6365289b5c0f3409e5646d8faa1fb",
+  "commit": "bb19119e90322c1ea68be0191f8ffb52f0b53294",
   "defaultBranch": "main",
-  "derived": "5 parts, mostly TypeScript (79 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; CI, Deploy site to GitHub Pages, Publish, @mcptoolshop/repo-dataset and repo-dataset each reach 1 part, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
+  "derived": "5 parts, mostly TypeScript (78 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; CI, Deploy site to GitHub Pages, Publish, @mcptoolshop/repo-dataset and repo-dataset each reach 1 part, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
   "doors": [
     {
       "builds": [
@@ -85,27 +134,14 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 77
+          "files": 76
         }
       ],
       "runs": [
-        "src/tests/extractors/code.test.ts",
-        "src/tests/extractors/commits.test.ts",
-        "src/tests/extractors/docs.test.ts",
-        "src/tests/extractors/tests.test.ts",
-        "src/tests/validate/content.test.ts",
-        "src/tests/validate/distribution.test.ts",
-        "src/tests/validate/report.test.ts",
-        "src/tests/validate/scoring.test.ts",
-        "src/tests/validate/structural.test.ts",
-        "src/tests/visual/extractors.test.ts",
-        "src/tests/visual/formatters.test.ts",
-        "src/tests/visual/image.test.ts",
-        "src/tests/visual/runner.test.ts",
-        "src/tests/visual/scanner.test.ts"
+        "src/tests/run-all.ts"
       ],
-      "runsCount": 14,
-      "runsMore": 11,
+      "runsCount": 1,
+      "runsMore": 0,
       "sends": [
         "uploads coverage to Codecov"
       ],
@@ -163,27 +199,14 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 77
+          "files": 76
         }
       ],
       "runs": [
-        "src/tests/extractors/code.test.ts",
-        "src/tests/extractors/commits.test.ts",
-        "src/tests/extractors/docs.test.ts",
-        "src/tests/extractors/tests.test.ts",
-        "src/tests/validate/content.test.ts",
-        "src/tests/validate/distribution.test.ts",
-        "src/tests/validate/report.test.ts",
-        "src/tests/validate/scoring.test.ts",
-        "src/tests/validate/structural.test.ts",
-        "src/tests/visual/extractors.test.ts",
-        "src/tests/visual/formatters.test.ts",
-        "src/tests/visual/image.test.ts",
-        "src/tests/visual/runner.test.ts",
-        "src/tests/visual/scanner.test.ts"
+        "src/tests/run-all.ts"
       ],
-      "runsCount": 14,
-      "runsMore": 11,
+      "runsCount": 1,
+      "runsMore": 0,
       "sends": [
         "publishes to npm"
       ],
@@ -277,13 +300,12 @@
   "edges": [],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-08T18:20:08.977Z",
+  "generatedAt": "2026-12-29T09:18:45.821Z",
   "limits": [
     "8 reads use paths built at run time and are not named here.",
     "9 writes and 12 reads go to a path their caller passes, not to this repository.",
     "5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.",
-    "1 command is built at run time and not followed.",
-    "20 test files under `src/tests/` are not run by CI and Publish on Linux, where the shell expands `**` as one directory level.",
+    "2 commands are built at run time and not followed, 1 of them in tests.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
   "mainDoor": ".github/workflows/ci.yml",
@@ -303,10 +325,10 @@
       "files": [
         "src/discovery/git.ts",
         "src/extractors/registry.ts",
-        "src/formatters/registry.ts",
         "src/pipeline/quality.ts",
         "src/pipeline/dedup.ts",
-        "src/pipeline/balance.ts"
+        "src/pipeline/balance.ts",
+        "src/formatters/registry.ts"
       ],
       "from": "src/pipeline/runner.ts"
     }
@@ -321,7 +343,7 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 50,
+  "testFiles": 51,
   "testedBy": {
     "src": 33
   },

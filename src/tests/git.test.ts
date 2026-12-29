@@ -51,14 +51,17 @@ describe("git", () => {
   });
 
   describe("gitLog", () => {
-    it("returns commits with expected shape", async () => {
+    it("returns commits with expected shape and attached files", async () => {
       const commits = await gitLog(tempRepo, 10);
       assert.ok(commits.length >= 2, `Expected >= 2 commits, got ${commits.length}`);
       const commit = commits[0];
-      assert.ok(typeof commit.sha === "string" && commit.sha.length > 0);
+      assert.ok(typeof commit.sha === "string" && commit.sha.length === 40);
       assert.ok(typeof commit.message === "string" && commit.message.length > 0);
       assert.ok(typeof commit.author === "string");
       assert.ok(typeof commit.date === "string");
+      assert.ok(commit.files.includes("hello.ts"), `Expected commit.files to contain hello.ts, got ${JSON.stringify(commit.files)}`);
+      assert.ok(commits[1].sha.length === 40, "Second commit SHA must not be corrupted by --name-only spillover");
+      assert.ok(commits[1].files.includes("hello.ts"), "Second commit must retain its own file list");
     });
 
     it("respects count limit", async () => {
@@ -119,6 +122,31 @@ describe("git", () => {
           return true;
         }
       );
+    });
+
+    it("rejects dash-prefixed URLs, dash-prefixed targets, and disallowed URL schemes", async () => {
+      const target = join(tmpdir(), "clone-reject-" + Date.now());
+      for (const badUrl of ["--upload-pack=evil", "ext::sh -c echo", "ftp://example.com/repo.git", ""]) {
+        await assert.rejects(
+          () => gitClone(badUrl, target),
+          (err: unknown) => err instanceof RepoDatasetError && err.code === "CLONE_FAILED"
+        );
+      }
+
+      await assert.rejects(
+        () => gitClone("https://example.com/repo.git", "--bad-target"),
+        (err: unknown) => err instanceof RepoDatasetError && err.code === "CLONE_FAILED"
+      );
+    });
+
+    it("clones a valid local git repository path", async () => {
+      const target = join(tmpdir(), "clone-local-" + Date.now());
+      try {
+        await gitClone(tempRepo, target);
+        assert.equal(await isGitRepo(target), true);
+      } finally {
+        await rm(target, { recursive: true, force: true });
+      }
     });
   });
 });

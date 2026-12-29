@@ -119,6 +119,8 @@ export interface PipelineConfig {
   includeMetadata?: boolean;
   /** Global cap on pairs kept in memory — reservoir sampling when exceeded (default: 100_000) */
   globalMaxPairs: number;
+  /** Optional PRNG seed for deterministic reservoir sampling (default: 42) */
+  seed?: number;
 }
 
 export interface BalanceConfig {
@@ -286,6 +288,7 @@ export interface VisualPipelineConfig {
   minResolution?: number;
   maxResolution?: number;
   maxPerTask?: number;
+  seed?: number;
 }
 
 // ── Binding integrity (Phase 3) ──
@@ -324,7 +327,8 @@ export interface DatasetManifest {
   schema_version: string;
   tool_version: string;
   created_at: string;
-  source_repo: { name: string; commit_sha: string | null; path: string };
+  source_repo: { name: string; commit_sha: string | null };
+  dataset_sha256: string;
   extractors_used: ExtractorName[];
   format: OutputFormat;
   balance_config: BalanceConfig | null;
