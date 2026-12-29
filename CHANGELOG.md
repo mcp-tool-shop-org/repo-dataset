@@ -1,5 +1,26 @@
 # Changelog
 
+## [1.3.0] - 2026-12-29
+
+Contamination security, `style-dataset-lab` visual contract parity, deterministic seeded builds, cross-platform recursive testing, and CI/site hardening.
+
+### Added
+
+- **`style-dataset-lab` visual contract (`src/visual/scanner.ts`, `src/visual/extractors.ts`):** Added support for nested `judgment` / `canon` / `identity` / `taxonomy` records, recursive `canon/` + `docs/` scanning, and `category` / `score` / `rationale` / `partial` canon assertions ([#16](https://github.com/mcp-tool-shop-org/repo-dataset/pull/16)).
+- **Deterministic builds & manifest digests (`src/pipeline/runner.ts`, `src/visual/runner.ts`, `src/cli.ts`):** Added `--seed` Mulberry32 deterministic balancing/sampling, sorted directory walks, `dataset_sha256` and `source_repo.commit_sha` in `_manifest.json` (removing raw host paths), and wired `--max-per-task`, `--min-resolution`, and `--max-resolution` CLI flags ([#16](https://github.com/mcp-tool-shop-org/repo-dataset/pull/16), [#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+- **Cross-format `visual validate` (`src/cli.ts`):** Scored framework-native visual exports (`trl`, `axolotl`, `llava`, `llama_factory`, `qwen2vl`, `visual_dpo`, `visual_kto`, `visual_contrastive`, `visual_pointwise`) and returned exit code `1` on empty or invalid JSONL ([#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+
+### Security
+
+- **Contamination scanner & redaction (`src/validate/contamination.ts`, `src/cli.ts`):** Scanned all text fields across `alpaca`, `openai`, `sharegpt`, `chatml`, `raw`, `completion`, `fim`, and visual formats; added linear-time expanded secret patterns + O(n) URL credential & email scanners; counted all findings before capping sample output (prioritizing secrets -> benchmarks -> PII); redacted matched tokens as `[REDACTED]`; and returned exit code `1` on failed `validate` runs ([#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+- **Cross-platform path, symlink & git hardening (`src/visual/scanner.ts`, `src/visual/image.ts`, `src/discovery/scanner.ts`, `src/discovery/git.ts`):** Enforced canonical `realpath` symlink containment and rejected Windows drive letters, UNC paths, and backslash traversal cross-platform; hardened `gitClone` with URL scheme allowlisting and `--` option separator; expanded `.gitignore` secret patterns ([#16](https://github.com/mcp-tool-shop-org/repo-dataset/pull/16), [#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+- **Zero site advisories & CI/CD hardening (`site/`, `.github/workflows/`):** Resolved all `site/` `domutils` / `css-select` / `css-what` advisories (`found 0 vulnerabilities`), added PR Astro `site/` build and Node `24` matrix leg, eliminated duplicate PR CI runs, set `cancel-in-progress: false` + timeouts on `publish.yml` and `pages.yml`, and added `workflow_dispatch` + tag/version verification + `--ignore-scripts` to `publish.yml` ([#16](https://github.com/mcp-tool-shop-org/repo-dataset/pull/16)).
+
+### Fixed
+
+- **Cross-platform recursive test runner & 90% coverage floor (`package.json`, `src/tests/run-all.ts`, `.github/workflows/ci.yml`):** Replaced the unquoted Linux test glob that skipped 19/33 test files with a deterministic recursive runner (`462/462` tests passing, `94.29%` lines / `84.48%` branches) and enforced `--check-coverage --lines 90` in CI ([#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+- **CLI arg parsing, dry-run parity & dead code:** Fixed boolean flags before positional paths consuming paths, fixed dropped `borderline` assets and human comparisons with empty `criteria_scores`, excluded `exports/` + `dataset-output/` from visual scans, deduplicated write vs dry-run in both runners (eliminating overlapping filter double-counts and dynamic version drift), honored `include`/`exclude` in `config` and `commits` extractors, pruned unreachable dead modules (`src/extractors/scope.ts`, `src/pipeline/chunker.ts`), and synced docs (`README.md`, `SHIP_GATE.md`, Starlight handbook) ([#16](https://github.com/mcp-tool-shop-org/repo-dataset/pull/16), [#17](https://github.com/mcp-tool-shop-org/repo-dataset/pull/17)).
+
 ## [1.2.2] - 2026-12-08
 
 Security hardening, supply-chain pinning, fuzz testing, and CI workflow fixes.
