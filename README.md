@@ -198,7 +198,7 @@ Until then, the proof is in the test suite and the validator output shape above 
 
 ## Stats
 
-- **Version:** 1.2.2
+- **Version:** 1.3.0
 - **Runtime deps:** 0
 - **Node:** 20+
 
