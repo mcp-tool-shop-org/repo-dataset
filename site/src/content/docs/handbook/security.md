@@ -15,8 +15,8 @@ Repo Dataset reads files from repositories and writes JSONL output. It does **no
 
 | Vector | Mitigation |
 |--------|-----------|
-| Path traversal via JSON records | `isInsideRepo()` guard resolves and validates all paths |
-| Symlink escape | `isSymbolicLink()` check skips symlinks during scanning |
+| Path traversal via JSON records | `isInsideRepo()` guard validates lexical and canonical (`realpathSync`) containment |
+| Symlink escape | `isSymbolicLink()` checks skip symlinks across asset, record, comparison, and canon/doc scanning plus image validation |
 | ReDoS via glob patterns | All regex metacharacters escaped before glob compilation |
 | Malformed JPEG/PNG | Bounds-checked parsers with early-exit on invalid headers |
 | Binary file pollution | Null-byte detection in first 8KB skips binary content |

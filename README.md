@@ -63,7 +63,7 @@ Contamination
 Grade: <A | B | C | D | F>
 ```
 
-The grade is the verdict. A record that trips a secret, PII, or benchmark signature is flagged per-record so you can drop it, redact it, or regenerate the slice that produced it — before the trainer ever sees the file.
+The grade is the verdict. `validate` is a read-only scanner — it redacts secrets in its report and exits non-zero when checks fail, so you can inspect and gate a dataset before the trainer ever sees the file.
 
 ## Code pipeline
 
@@ -115,7 +115,7 @@ repo-dataset visual generate ./my-style-repo --format trl --embed
 repo-dataset visual inspect ./my-style-repo
 
 # Corpus health report
-repo-dataset visual validate ./exports/dataset.jsonl
+repo-dataset visual validate ./dataset-output/dataset.jsonl
 ```
 
 ### Binding integrity (the triangle)
@@ -157,7 +157,14 @@ Units missing any leg are dropped by default. `--allow-incomplete` keeps partial
 --allow-incomplete   # Keep units without full asset+canon+judgment triangle
 --no-copy-images     # Skip copying images to output folder
 --no-synthetic       # Skip synthetic pair generation
+--min-quality <0-1>  # Drop visual units below this quality threshold
+--max-per-task <n>   # Cap units per task type using seeded balancing
+--min-resolution <n> # Minimum image edge size in pixels (default: 32)
+--max-resolution <n> # Maximum image edge size in pixels (default: 4096)
+--seed <n>           # Deterministic RNG seed for task balancing (default: 42)
 ```
+
+Visual scanning reads both flat records and nested `style-dataset-lab` records (`judgment`, `canon`, `identity`, `taxonomy`), scans both `canon/` (recursively) and `docs/` for `.md` files, and skips `exports/` and `dataset-output/` so repeat runs never self-ingest.
 
 ## Backpropagate integration
 
@@ -174,7 +181,7 @@ Backpropagate accepts: `alpaca`, `sharegpt`, `openai`, `chatml`, `completion`.
 ```bash
 # Generate, validate, then fine-tune
 repo-dataset generate ./my-project --format chatml --validate
-backprop train --data ./my-project-dataset/dataset.jsonl --steps 300
+backprop train --data ./dataset-output/dataset.jsonl --steps 300
 ```
 
 Visual pipeline outputs (TRL, Axolotl, LLaVA, etc.) target vision-language model fine-tuning. Backpropagate does not yet support VLM training — use the framework-native formats with their respective trainers.
@@ -191,11 +198,9 @@ Until then, the proof is in the test suite and the validator output shape above 
 
 ## Stats
 
-- **Version:** 1.2.1
-- **Tests:** 460 passing across 91 suites
+- **Version:** 1.2.2
 - **Runtime deps:** 0
 - **Node:** 20+
-- **Package:** 83 files / 245 kB
 
 ## License
 

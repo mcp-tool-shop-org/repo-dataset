@@ -1,6 +1,7 @@
 import { describe, it, before } from "node:test";
 import assert from "node:assert/strict";
-import { resolve, dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanVisualRepo } from "../../visual/scanner.js";
 import {
@@ -8,10 +9,11 @@ import {
   generateSyntheticPairs, extractConstitutionLinked,
   type VisualTrainingUnit,
 } from "../../visual/extractors.js";
-import type { VisualRepoInfo } from "../../types.js";
+import type { VisualRepoInfo, CanonAssertion } from "../../types.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const VISUAL_FIXTURE = resolve(__dirname, "..", "..", "..", "src", "tests", "fixtures", "visual-corpus");
+const PKG_VERSION = (JSON.parse(readFileSync(join(resolve(__dirname, "..", "..", ".."), "package.json"), "utf8")) as { version: string }).version;
 
 const SYSTEM_PROMPT = "You are a visual style judge.";
 
@@ -281,5 +283,149 @@ describe("extractConstitutionLinked", () => {
     for (const u of units) {
       assert.equal(u.metadata.quality_score, 0.85);
     }
+  });
+
+  it("formats partial verdict, category, score, and rationale in grounded critique", async () => {
+    const customRepo: VisualRepoInfo = {
+      ...repoInfo,
+      assets: [
+        {
+          id: "sdl_asset_1",
+          asset_path: "assets/borderline/sdl_asset_1.png",
+          status: "borderline",
+          status_source: "record",
+          lane: "character",
+          faction: "iron_corsairs",
+          view: "front",
+          tags: {},
+          must_have: [],
+          must_not_have: [],
+          canon_explanation: "Near-miss trim.",
+          failure_modes: [],
+          neighbors: [],
+          canon_assertions: [
+            {
+              rule_id: "R-01",
+              category: "silhouette",
+              verdict: "partial",
+              score: 0.65,
+              rationale: "Shoulder silhouette good, boots noisy",
+              reviewer: "human:director",
+            } as unknown as CanonAssertion,
+          ],
+          record_path: "records/sdl_asset_1.json",
+          metadata_confidence: 0.9,
+          image: { format: "png", width: 128, height: 128, bytes: 1024, valid: true },
+        },
+      ],
+    };
+
+    const units = await collectAsync(extractConstitutionLinked(customRepo, SYSTEM_PROMPT));
+    assert.equal(units.length, 1);
+    const assistant = units[0].messages.find((m) => m.role === "assistant");
+    const text = typeof assistant?.content === "string" ? assistant.content : "";
+    assert.ok(text.includes("[R-01] (silhouette): PARTIAL (score: 0.65) — Shoulder silhouette good, boots noisy"), text);
+    assert.equal(units[0].metadata.extractor_version, PKG_VERSION);
+  });
+});
+
+describe("binding integrity — borderline and human comparisons", () => {
+  it("treats borderline assets as having valid judgment for triangle completion", () => {
+    const repo: VisualRepoInfo = {
+      path: "/tmp/mock",
+      name: "mock",
+      structureTier: "structured",
+      assets: [
+        {
+          id: "b1",
+          asset_path: "assets/borderline/b1.png",
+          status: "borderline",
+          status_source: "record",
+          lane: null,
+          faction: null,
+          view: null,
+          tags: {},
+          must_have: [],
+          must_not_have: [],
+          canon_explanation: "Close to approval.",
+          failure_modes: [],
+          neighbors: [],
+          canon_assertions: [],
+          record_path: "records/b1.json",
+          metadata_confidence: 0.9,
+          image: { format: "png", width: 128, height: 128, bytes: 1000, valid: true },
+        },
+      ],
+      comparisons: [],
+      canonDocs: [],
+      rubricDocs: [],
+      yield: {
+        totalAssets: 1, assetsWithRecords: 1, assetsWithStatus: 1, assetsInComparisons: 0,
+        assetsWithCanonLinks: 0, orphanAssets: 0, explicitComparisons: 0, syntheticComparisons: 0,
+        recordCoverage: 1, comparisonCoverage: 0, wasteRate: 0,
+      },
+    };
+
+    const units = collect(extractAssetRecords(repo, SYSTEM_PROMPT));
+    const cls = units.find((u) => u.task === "classify");
+    assert.ok(cls);
+    assert.equal(cls.label, false);
+    assert.equal(cls.binding.has_judgment, true);
+    assert.equal(cls.binding.triangle_complete, true);
+    assert.equal(cls.metadata.extractor_version, PKG_VERSION);
+  });
+
+  it("treats human comparisons with empty criteria_scores as having valid judgment", () => {
+    const repo: VisualRepoInfo = {
+      path: "/tmp/mock",
+      name: "mock",
+      structureTier: "perfect",
+      assets: [
+        {
+          id: "a1", asset_path: "assets/approved/a1.png", status: "approved", status_source: "record",
+          lane: null, faction: null, view: null, tags: {}, must_have: [], must_not_have: [],
+          canon_explanation: null, failure_modes: [], neighbors: [], canon_assertions: [],
+          record_path: "records/a1.json", metadata_confidence: 0.9,
+          image: { format: "png", width: 128, height: 128, bytes: 1000, valid: true },
+        },
+        {
+          id: "b1", asset_path: "assets/rejected/b1.png", status: "rejected", status_source: "record",
+          lane: null, faction: null, view: null, tags: {}, must_have: [], must_not_have: [],
+          canon_explanation: null, failure_modes: [], neighbors: [], canon_assertions: [],
+          record_path: "records/b1.json", metadata_confidence: 0.9,
+          image: { format: "png", width: 128, height: 128, bytes: 1000, valid: true },
+        },
+      ],
+      comparisons: [
+        {
+          id: "cmp_human",
+          asset_a_id: "a1",
+          asset_b_id: "b1",
+          asset_a_path: "assets/approved/a1.png",
+          asset_b_path: "assets/rejected/b1.png",
+          chosen: "a",
+          source: "human",
+          reasoning: "A matches silhouette canon.",
+          criteria_scores: {},
+          rubric_citations: [],
+          reviewer: "human:director",
+          reviewed_at: "2026-12-29T00:00:00Z",
+        },
+      ],
+      canonDocs: [],
+      rubricDocs: [],
+      yield: {
+        totalAssets: 2, assetsWithRecords: 2, assetsWithStatus: 2, assetsInComparisons: 2,
+        assetsWithCanonLinks: 0, orphanAssets: 0, explicitComparisons: 1, syntheticComparisons: 0,
+        recordCoverage: 1, comparisonCoverage: 1, wasteRate: 0,
+      },
+    };
+
+    const units = collect(extractComparisons(repo, SYSTEM_PROMPT));
+    const pref = units.find((u) => u.task === "preference");
+    assert.ok(pref);
+    assert.equal(pref.binding.has_judgment, true);
+    assert.equal(pref.binding.triangle_complete, true);
+    assert.equal(pref.metadata.extractor_version, PKG_VERSION);
   });
 });

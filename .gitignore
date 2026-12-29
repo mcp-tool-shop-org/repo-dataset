@@ -9,3 +9,14 @@ site/.astro/
 site/dist/
 site/node_modules/
 .polyglot-cache.json
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials.json
+secrets.*
+coverage/
+junit.xml

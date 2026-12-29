@@ -4,7 +4,7 @@ import { resolve, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { mkdtemp, writeFile, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { scanVisualRepo } from "../../visual/scanner.js";
+import { scanVisualRepo, isInsideRepo } from "../../visual/scanner.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const VISUAL_FIXTURE = resolve(__dirname, "..", "..", "..", "src", "tests", "fixtures", "visual-corpus");
@@ -230,5 +230,134 @@ describe("scanVisualRepo — edge cases", () => {
     const realAsset = info.assets.find((a) => a.id === "real");
     assert.ok(realAsset, "Real file should still be scanned");
     await rm(dir, { recursive: true, force: true });
+  });
+
+  it("loads style-dataset-lab nested records and recursive canon/ docs", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "visual-sdl-"));
+    try {
+      await mkdir(join(dir, "assets", "borderline"), { recursive: true });
+      await mkdir(join(dir, "records"), { recursive: true });
+      await mkdir(join(dir, "canon", "sub"), { recursive: true });
+      await mkdir(join(dir, "exports"), { recursive: true });
+      await mkdir(join(dir, "dataset-output"), { recursive: true });
+
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      await writeFile(join(dir, "assets", "borderline", "raider_01.png"), png);
+      await writeFile(join(dir, "exports", "copied_out.png"), png);
+      await writeFile(join(dir, "dataset-output", "self_ingested.png"), png);
+      await writeFile(join(dir, "canon", "constitution.md"), "# Style Constitution\n");
+      await writeFile(join(dir, "canon", "sub", "review-rubric.md"), "# Review Rubric\n");
+      await writeFile(
+        join(dir, "records", "raider_01.json"),
+        JSON.stringify({
+          id: "raider_01",
+          asset_path: "assets/borderline/raider_01.png",
+          identity: { faction: "iron_corsairs" },
+          canon: {
+            lane: "character",
+            view: "front_34",
+            tags: { silhouette: ["broad coat"] },
+            must_have: ["weathered brass"],
+            assertions: [
+              {
+                rule_id: "R-01",
+                category: "silhouette",
+                verdict: "partial",
+                score: 0.6,
+                rationale: "Coat reads well, hat slightly narrow",
+              },
+            ],
+          },
+          judgment: {
+            status: "borderline",
+            explanation: "Close to canon bar.",
+            failure_modes: ["hat_narrow"],
+            confidence: 0.85,
+            reviewer: "human:director",
+          },
+        }),
+      );
+
+      const info = await scanVisualRepo(dir);
+      // exports/ and dataset-output/ must never be self-ingested
+      assert.equal(info.assets.length, 1);
+      assert.equal(info.assets[0].id, "raider_01");
+      assert.equal(info.assets[0].status, "borderline");
+      assert.equal(info.assets[0].status_source, "record");
+      assert.equal(info.assets[0].faction, "iron_corsairs");
+      assert.equal(info.assets[0].lane, "character");
+      assert.equal(info.assets[0].view, "front_34");
+      assert.equal(info.assets[0].canon_explanation, "Close to canon bar.");
+      assert.deepEqual(info.assets[0].failure_modes, ["hat_narrow"]);
+      assert.deepEqual(info.assets[0].must_have, ["weathered brass"]);
+      assert.equal(info.assets[0].metadata_confidence, 0.85);
+
+      const assertion = info.assets[0].canon_assertions[0] as unknown as Record<string, unknown>;
+      assert.equal(assertion.rule_id, "R-01");
+      assert.equal(assertion.category, "silhouette");
+      assert.equal(assertion.verdict, "partial");
+      assert.equal(assertion.score, 0.6);
+      assert.equal(assertion.rationale, "Coat reads well, hat slightly narrow");
+      assert.equal(assertion.reviewer, "human:director");
+
+      // Recursive canon/ markdown scanning
+      assert.equal(info.canonDocs.length, 1);
+      assert.equal(info.rubricDocs.length, 1);
+      assert.ok(info.canonDocs[0].relativePath.endsWith("canon/constitution.md"));
+      assert.ok(info.rubricDocs[0].relativePath.endsWith("canon/sub/review-rubric.md"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("sorts scanned assets, records, comparisons, and docs deterministically", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "visual-sort-"));
+    try {
+      await mkdir(join(dir, "assets", "approved"), { recursive: true });
+      await mkdir(join(dir, "records"), { recursive: true });
+      await mkdir(join(dir, "comparisons"), { recursive: true });
+      await mkdir(join(dir, "docs"), { recursive: true });
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      for (const name of ["z.png", "a.png", "m.png"]) {
+        await writeFile(join(dir, "assets", "approved", name), png);
+      }
+      for (const id of ["c2", "c1"]) {
+        await writeFile(join(dir, "comparisons", `${id}.json`), JSON.stringify({ id, asset_a: "a", asset_b: "z", chosen: "a" }));
+      }
+      for (const name of ["zeta.md", "alpha.md"]) {
+        await writeFile(join(dir, "docs", name), `# ${name}\n`);
+      }
+
+      const info = await scanVisualRepo(dir, { validateImages: false });
+      assert.deepEqual(info.assets.map((a) => a.id), ["a", "m", "z"]);
+      assert.deepEqual(info.comparisons.map((c) => c.id), ["c1", "c2"]);
+      assert.deepEqual(info.canonDocs.map((d) => d.relativePath), ["docs/alpha.md", "docs/zeta.md"]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("isInsideRepo rejects symlinks pointing outside the repo", async () => {
+    const { symlink } = await import("node:fs/promises");
+    const repo = await mkdtemp(join(tmpdir(), "visual-root-"));
+    const outside = await mkdtemp(join(tmpdir(), "visual-out-"));
+    try {
+      const secretFile = join(outside, "secret.png");
+      await writeFile(secretFile, Buffer.from("secret"));
+      const linkPath = join(repo, "escape.png");
+      try {
+        await symlink(secretFile, linkPath);
+      } catch (err: unknown) {
+        const e = err as NodeJS.ErrnoException;
+        if (e.code === "EPERM") return;
+        throw err;
+      }
+      assert.equal(isInsideRepo(repo, "escape.png"), false);
+      assert.equal(isInsideRepo(repo, "assets/approved/future.png"), true);
+      assert.equal(isInsideRepo(repo, "../outside/secret.png"), false);
+    } finally {
+      await rm(repo, { recursive: true, force: true });
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });

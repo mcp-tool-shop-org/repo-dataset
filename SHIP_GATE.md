@@ -39,7 +39,7 @@
 - [x] `[cli]` `--help` output accurate for all commands and flags
 - [x] `[cli|mcp|desktop]` Logging levels defined: silent / normal / verbose / debug — secrets redacted at all levels
 - [ ] `[mcp]` SKIP: not an MCP server
-- [x] `[complex]` HANDBOOK.md: daily ops, warn/critical response, recovery procedures
+- [x] `[complex]` Handbook site docs under `site/src/content/docs/handbook/` (getting started, CLI reference, architecture, security)
 
 ## D. Shipping Hygiene
 
