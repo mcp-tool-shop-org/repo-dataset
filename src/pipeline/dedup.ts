@@ -25,21 +25,22 @@ function polyHash(str: string, seed: number): number {
   return h >>> 0;
 }
 
-/** 64 distinct prime seeds for the hash family */
-const SEEDS: number[] = (() => {
-  const primes: number[] = [];
-  let candidate = 1000003;
-  while (primes.length < NUM_HASHES) {
-    let isPrime = true;
-    const limit = Math.sqrt(candidate);
-    for (let i = 2; i <= limit; i++) {
-      if (candidate % i === 0) { isPrime = false; break; }
-    }
-    if (isPrime) primes.push(candidate);
-    candidate += 2;
+/** 64 distinct odd 32-bit multipliers and offsets for universal MinHash permutations */
+const HASH_A: Uint32Array = new Uint32Array(NUM_HASHES);
+const HASH_B: Uint32Array = new Uint32Array(NUM_HASHES);
+(() => {
+  let state = 0x9e3779b9;
+  const nextU32 = (): number => {
+    state = (Math.imul(state ^ (state >>> 15), 0x85ebca6b) + 0xc2b2ae35) >>> 0;
+    return state;
+  };
+  for (let i = 0; i < NUM_HASHES; i++) {
+    HASH_A[i] = (nextU32() | 1) >>> 0;
+    HASH_B[i] = nextU32();
   }
-  return primes;
 })();
+
+const BASE_SHINGLE_SEED = 2166136261;
 
 /** Extract whitespace-split character 3-grams (shingles) from text */
 function shingleize(text: string): Set<string> {
@@ -55,14 +56,15 @@ function shingleize(text: string): Set<string> {
   return shingles;
 }
 
-/** Compute MinHash signature (array of NUM_HASHES minimum hash values) */
+/** Compute MinHash signature (hash each shingle once, then apply 64 universal permutations) */
 function computeSignature(shingles: Set<string>): Uint32Array {
   const sig = new Uint32Array(NUM_HASHES);
   sig.fill(0xFFFFFFFF); // initialize to max
 
   for (const shingle of shingles) {
+    const base = polyHash(shingle, BASE_SHINGLE_SEED);
     for (let i = 0; i < NUM_HASHES; i++) {
-      const h = polyHash(shingle, SEEDS[i]);
+      const h = (Math.imul(HASH_A[i], base) + HASH_B[i]) >>> 0;
       if (h < sig[i]) sig[i] = h;
     }
   }
@@ -78,14 +80,18 @@ function signatureSimilarity(a: Uint32Array, b: Uint32Array): number {
   return matches / NUM_HASHES;
 }
 
-/** Hash a band (sub-slice of signature) into a bucket key */
-function bandKey(sig: Uint32Array, bandIndex: number): string {
-  const start = bandIndex * ROWS_PER_BAND;
-  let key = "";
-  for (let i = start; i < start + ROWS_PER_BAND; i++) {
-    key += sig[i].toString(36) + "|";
+/** Compute all band bucket keys once per signature */
+function computeBandKeys(sig: Uint32Array): string[] {
+  const keys = new Array<string>(NUM_BANDS);
+  for (let b = 0; b < NUM_BANDS; b++) {
+    const start = b * ROWS_PER_BAND;
+    let key = "";
+    for (let i = start; i < start + ROWS_PER_BAND; i++) {
+      key += sig[i].toString(36) + "|";
+    }
+    keys[b] = key;
   }
-  return key;
+  return keys;
 }
 
 // ── Public API ──
@@ -131,17 +137,18 @@ export class Deduplicator {
 
     // Very short content can't meaningfully be near-deduped
     if (shingles.size < 3) {
-      this.indexSignature(computeSignature(shingles));
+      const shortSig = computeSignature(shingles);
+      this.indexSignature(shortSig, computeBandKeys(shortSig));
       return false;
     }
 
     const sig = computeSignature(shingles);
+    const bandKeys = computeBandKeys(sig);
 
-    // LSH: check candidate pairs from band buckets
+    // LSH: check candidate pairs from band buckets (reuse precomputed band keys)
     const candidateIndices = new Set<number>();
     for (let b = 0; b < NUM_BANDS; b++) {
-      const bk = bandKey(sig, b);
-      const bucket = this.lshBuckets[b].get(bk);
+      const bucket = this.lshBuckets[b].get(bandKeys[b]);
       if (bucket) {
         for (const idx of bucket) candidateIndices.add(idx);
       }
@@ -156,17 +163,17 @@ export class Deduplicator {
       }
     }
 
-    // Not a duplicate — index this signature
-    this.indexSignature(sig);
+    // Not a duplicate — index this signature using the already-computed band keys
+    this.indexSignature(sig, bandKeys);
     return false;
   }
 
   /** Add a signature to the LSH index */
-  private indexSignature(sig: Uint32Array): void {
+  private indexSignature(sig: Uint32Array, bandKeys: string[]): void {
     const idx = this.signatures.length;
     this.signatures.push(sig);
     for (let b = 0; b < NUM_BANDS; b++) {
-      const bk = bandKey(sig, b);
+      const bk = bandKeys[b];
       const bucket = this.lshBuckets[b].get(bk);
       if (bucket) {
         bucket.push(idx);

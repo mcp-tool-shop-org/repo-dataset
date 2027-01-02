@@ -10,6 +10,40 @@ export interface ParsedImport {
   isProjectInternal: boolean;
 }
 
+export interface SourceFileIndex {
+  byRelPath: Map<string, FileEntry>;
+  byBaseName: Map<string, FileEntry>;
+}
+
+/** Build O(1) lookup maps over source files once per repository. */
+export function buildSourceFileIndex(sourceFiles: FileEntry[]): SourceFileIndex {
+  const byRelPath = new Map<string, FileEntry>();
+  const byBaseName = new Map<string, FileEntry>();
+  for (const sf of sourceFiles) {
+    if (!byRelPath.has(sf.relativePath)) {
+      byRelPath.set(sf.relativePath, sf);
+    }
+    const base = basename(sf.relativePath);
+    if (!byBaseName.has(base)) {
+      byBaseName.set(base, sf);
+    }
+  }
+  return { byRelPath, byBaseName };
+}
+
+/**
+ * Parse imports from already-loaded file content and resolve them to project-internal paths.
+ */
+export function parseImportsFromContent(
+  content: string,
+  filePath: string,
+  language: string,
+  projectRoot: string
+): ParsedImport[] {
+  const rawImports = extractRawImports(content, language);
+  return rawImports.map((raw) => resolveImport(raw, filePath, language, projectRoot));
+}
+
 /**
  * Parse imports from a file and resolve them to project-internal paths.
  */
@@ -25,39 +59,41 @@ export async function parseFileImports(
     return [];
   }
 
-  const rawImports = extractRawImports(content, language);
-  return rawImports.map((raw) => resolveImport(raw, filePath, language, projectRoot));
+  return parseImportsFromContent(content, filePath, language, projectRoot);
 }
+
+const COMMON_SOURCE_EXTS = [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go"] as const;
+const INDEX_SUFFIXES = ["/index.ts", "/index.js", "/mod.rs"] as const;
 
 /**
  * Given parsed imports, find which source files they reference.
  */
 export function matchImportsToSources(
   imports: ParsedImport[],
-  sourceFiles: FileEntry[]
+  sourceFiles: FileEntry[],
+  index?: SourceFileIndex
 ): FileEntry[] {
+  const byRelPath = index ? index.byRelPath : buildSourceFileIndex(sourceFiles).byRelPath;
   const matched: FileEntry[] = [];
 
   for (const imp of imports) {
     if (!imp.isProjectInternal || !imp.resolved) continue;
 
     // Try exact match
-    const exact = sourceFiles.find((sf) => sf.relativePath === imp.resolved);
+    const exact = byRelPath.get(imp.resolved);
     if (exact) { matched.push(exact); continue; }
 
     // Try with common extensions
-    for (const ext of [".ts", ".tsx", ".js", ".jsx", ".mjs", ".py", ".rs", ".go"]) {
-      const withExt = sourceFiles.find((sf) => sf.relativePath === imp.resolved + ext);
+    for (const ext of COMMON_SOURCE_EXTS) {
+      const withExt = byRelPath.get(imp.resolved + ext);
       if (withExt) { matched.push(withExt); break; }
     }
 
     // Try as index file
-    const asIndex = sourceFiles.find((sf) =>
-      sf.relativePath === imp.resolved + "/index.ts" ||
-      sf.relativePath === imp.resolved + "/index.js" ||
-      sf.relativePath === imp.resolved + "/mod.rs"
-    );
-    if (asIndex) matched.push(asIndex);
+    for (const suffix of INDEX_SUFFIXES) {
+      const asIndex = byRelPath.get(imp.resolved + suffix);
+      if (asIndex) { matched.push(asIndex); break; }
+    }
   }
 
   return matched;

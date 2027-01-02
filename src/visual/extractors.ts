@@ -260,10 +260,13 @@ export function* extractAssetRecords(
 
 export function* extractComparisons(
   repoInfo: VisualRepoInfo,
-  systemPrompt: string
+  systemPrompt: string,
+  prebuiltAssetMap?: Map<string, AssetRecord>
 ): Generator<VisualTrainingUnit> {
-  const assetMap = new Map<string, AssetRecord>();
-  for (const a of repoInfo.assets) assetMap.set(a.id, a);
+  const assetMap = prebuiltAssetMap ?? new Map<string, AssetRecord>();
+  if (!prebuiltAssetMap) {
+    for (const a of repoInfo.assets) assetMap.set(a.id, a);
+  }
 
   for (const cmp of repoInfo.comparisons) {
     if (cmp.chosen === "tie") continue; // exclude ties from DPO
@@ -351,12 +354,137 @@ export function* extractComparisons(
 
 // ── Synthetic Pair Generator ──
 
+interface IndexedApprovedEntry {
+  index: number;
+  asset: AssetRecord;
+}
+
+interface ApprovedSplitIndex {
+  byFLV: Map<string, IndexedApprovedEntry>;
+  byFL: Map<string, IndexedApprovedEntry>;
+  byFV: Map<string, IndexedApprovedEntry>;
+  byF: Map<string, IndexedApprovedEntry>;
+  byLV: Map<string, IndexedApprovedEntry>;
+  byL: Map<string, IndexedApprovedEntry>;
+  byV: Map<string, IndexedApprovedEntry>;
+  first: IndexedApprovedEntry | null;
+}
+
+function buildApprovedSplitIndex(approved: AssetRecord[]): ApprovedSplitIndex {
+  const idx: ApprovedSplitIndex = {
+    byFLV: new Map(),
+    byFL: new Map(),
+    byFV: new Map(),
+    byF: new Map(),
+    byLV: new Map(),
+    byL: new Map(),
+    byV: new Map(),
+    first: null,
+  };
+  for (let i = 0; i < approved.length; i++) {
+    const app = approved[i];
+    const entry: IndexedApprovedEntry = { index: i, asset: app };
+    if (idx.first === null) idx.first = entry;
+    const f = app.faction ?? "";
+    const l = app.lane ?? "";
+    const v = app.view ?? "";
+    if (f && l && v) {
+      const k = `${f}\0${l}\0${v}`;
+      if (!idx.byFLV.has(k)) idx.byFLV.set(k, entry);
+    }
+    if (f && l) {
+      const k = `${f}\0${l}`;
+      if (!idx.byFL.has(k)) idx.byFL.set(k, entry);
+    }
+    if (f && v) {
+      const k = `${f}\0${v}`;
+      if (!idx.byFV.has(k)) idx.byFV.set(k, entry);
+    }
+    if (f && !idx.byF.has(f)) idx.byF.set(f, entry);
+    if (l && v) {
+      const k = `${l}\0${v}`;
+      if (!idx.byLV.has(k)) idx.byLV.set(k, entry);
+    }
+    if (l && !idx.byL.has(l)) idx.byL.set(l, entry);
+    if (v && !idx.byV.has(v)) idx.byV.set(v, entry);
+  }
+  return idx;
+}
+
+function findNearestApprovedIndexed(
+  rejected: AssetRecord,
+  idx: ApprovedSplitIndex
+): AssetRecord | null {
+  if (idx.first === null) return null;
+  const f = rejected.faction ?? "";
+  const l = rejected.lane ?? "";
+  const v = rejected.view ?? "";
+
+  // Score 6: faction + lane + view
+  if (f && l && v) {
+    const hit = idx.byFLV.get(`${f}\0${l}\0${v}`);
+    if (hit) return hit.asset;
+  }
+  // Score 5: faction + lane
+  if (f && l) {
+    const hit = idx.byFL.get(`${f}\0${l}`);
+    if (hit) return hit.asset;
+  }
+  // Score 4: faction + view
+  if (f && v) {
+    const hit = idx.byFV.get(`${f}\0${v}`);
+    if (hit) return hit.asset;
+  }
+  // Score 3: faction alone OR lane + view (tie-break by earliest index)
+  const hitF = f ? idx.byF.get(f) : undefined;
+  const hitLV = l && v ? idx.byLV.get(`${l}\0${v}`) : undefined;
+  if (hitF && hitLV) {
+    return hitF.index <= hitLV.index ? hitF.asset : hitLV.asset;
+  }
+  if (hitF) return hitF.asset;
+  if (hitLV) return hitLV.asset;
+  // Score 2: lane
+  if (l) {
+    const hit = idx.byL.get(l);
+    if (hit) return hit.asset;
+  }
+  // Score 1: view
+  if (v) {
+    const hit = idx.byV.get(v);
+    if (hit) return hit.asset;
+  }
+  // Score 0: earliest approved asset in the split
+  return idx.first.asset;
+}
+
 export function* generateSyntheticPairs(
   repoInfo: VisualRepoInfo,
   systemPrompt: string
 ): Generator<{ comparison: ComparisonRecord; units: VisualTrainingUnit[] }> {
-  const approved = repoInfo.assets.filter((a) => a.status === "approved" && !isEvalOrHoldoutAsset(a));
-  const rejected = repoInfo.assets.filter((a) => a.status === "rejected" && !isEvalOrHoldoutAsset(a));
+  const assetMap = new Map<string, AssetRecord>();
+  const approvedBySplit = new Map<string, AssetRecord[]>();
+  const rejected: AssetRecord[] = [];
+
+  for (const a of repoInfo.assets) {
+    assetMap.set(a.id, a);
+    if (isEvalOrHoldoutAsset(a)) continue;
+    if (a.status === "approved") {
+      const split = normalizeSplitName(a.split) ?? "";
+      let list = approvedBySplit.get(split);
+      if (!list) {
+        list = [];
+        approvedBySplit.set(split, list);
+      }
+      list.push(a);
+    } else if (a.status === "rejected") {
+      rejected.push(a);
+    }
+  }
+
+  const splitIndexes = new Map<string, ApprovedSplitIndex>();
+  for (const [split, list] of approvedBySplit) {
+    splitIndexes.set(split, buildApprovedSplitIndex(list));
+  }
 
   // Existing comparison asset IDs to avoid duplicates
   const existingPairs = new Set<string>();
@@ -367,9 +495,10 @@ export function* generateSyntheticPairs(
 
   for (const rej of rejected) {
     // Only pair within the same split (never mix across splits or leak eval/holdout items)
-    const rejSplit = normalizeSplitName(rej.split);
-    const sameSplitApproved = approved.filter((app) => normalizeSplitName(app.split) === rejSplit);
-    const match = findNearestApproved(rej, sameSplitApproved);
+    const rejSplit = normalizeSplitName(rej.split) ?? "";
+    const splitIdx = splitIndexes.get(rejSplit);
+    if (!splitIdx) continue;
+    const match = findNearestApprovedIndexed(rej, splitIdx);
     if (!match) continue;
 
     const pairKey = `${match.id}:${rej.id}`;
@@ -391,33 +520,14 @@ export function* generateSyntheticPairs(
       reviewed_at: new Date().toISOString(),
     };
 
-    // Generate training units from this synthetic comparison
+    // Generate training units reusing prebuilt assetMap (no O(A) map rebuild per rejected asset)
     const units: VisualTrainingUnit[] = [];
-    for (const unit of extractComparisons({ ...repoInfo, comparisons: [cmp] }, systemPrompt)) {
+    for (const unit of extractComparisons({ ...repoInfo, comparisons: [cmp] }, systemPrompt, assetMap)) {
       units.push(unit);
     }
 
     yield { comparison: cmp, units };
   }
-}
-
-function findNearestApproved(rejected: AssetRecord, approved: AssetRecord[]): AssetRecord | null {
-  // Score each approved by similarity to the rejected
-  let best: AssetRecord | null = null;
-  let bestScore = -1;
-
-  for (const app of approved) {
-    let score = 0;
-    if (app.faction && app.faction === rejected.faction) score += 3;
-    if (app.lane && app.lane === rejected.lane) score += 2;
-    if (app.view && app.view === rejected.view) score += 1;
-    if (score > bestScore) {
-      bestScore = score;
-      best = app;
-    }
-  }
-
-  return best;
 }
 
 // ── Constitution Linker ──

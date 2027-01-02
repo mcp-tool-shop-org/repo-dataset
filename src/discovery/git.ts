@@ -66,6 +66,63 @@ export async function gitLog(
   }
 }
 
+const BATCH_DIFF_MARKER = "__RD_COMMIT_DIFF_SHA__:";
+const BATCH_BODY_END_MARKER = "__RD_COMMIT_BODY_END__";
+const DIFF_BATCH_SIZE = 40;
+
+export async function gitDiffBatch(
+  repoPath: string,
+  shas: string[]
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const validShas = shas.filter((s) => Boolean(s) && !s.startsWith("-"));
+  if (validShas.length === 0) return result;
+
+  for (let i = 0; i < validShas.length; i += DIFF_BATCH_SIZE) {
+    const chunk = validShas.slice(i, i + DIFF_BATCH_SIZE);
+    try {
+      const { stdout } = await exec(
+        "git",
+        [
+          "show",
+          "--patch",
+          "--no-color",
+          `--format=%x00${BATCH_DIFF_MARKER}%H%ncommit %H%nAuthor: %an <%ae>%nDate:   %ad%n${BATCH_BODY_END_MARKER}%B${BATCH_BODY_END_MARKER}`,
+          ...chunk,
+        ],
+        { cwd: repoPath, maxBuffer: 50 * 1024 * 1024 }
+      );
+      for (const seg of stdout.split("\0")) {
+        if (!seg.startsWith(BATCH_DIFF_MARKER)) continue;
+        const nl = seg.indexOf("\n");
+        if (nl === -1) continue;
+        const sha = seg.slice(BATCH_DIFF_MARKER.length, nl).trim();
+        const rest = seg.slice(nl + 1);
+        const bodyStart = rest.indexOf(BATCH_BODY_END_MARKER);
+        if (bodyStart === -1) continue;
+        const afterStart = bodyStart + BATCH_BODY_END_MARKER.length;
+        const bodyEnd = rest.indexOf(BATCH_BODY_END_MARKER, afterStart);
+        if (bodyEnd === -1) continue;
+        const header = rest.slice(0, bodyStart).replace(/\r\n/g, "\n");
+        const rawBody = rest.slice(afterStart, bodyEnd).replace(/\r\n/g, "\n").replace(/\n+$/, "");
+        const indentedBody = rawBody
+          .split("\n")
+          .map((line) => (line.length > 0 ? `    ${line}` : ""))
+          .join("\n");
+        const patch = rest.slice(bodyEnd + BATCH_BODY_END_MARKER.length).replace(/\r\n/g, "\n").trimStart();
+        const diff = `${header}\n${indentedBody}\n\n${patch}`.trim();
+        if (sha && diff) result.set(sha, diff);
+      }
+    } catch {
+      for (const sha of chunk) {
+        const diff = await gitDiff(repoPath, sha);
+        if (diff) result.set(sha, diff);
+      }
+    }
+  }
+  return result;
+}
+
 export async function gitDiff(
   repoPath: string,
   sha: string,

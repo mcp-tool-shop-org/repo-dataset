@@ -1,14 +1,14 @@
 # repo-dataset: how it works
 
-Mapped at 2027-01-02 from commit 20d791b by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 70e7c02 by Atlas 1.28.0.
 
 ## What this is
 
-5 parts, mostly TypeScript (82 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.
+5 parts, mostly TypeScript (83 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.
 
-## What changed since 2027-01-02 (5e591fa)
+## What changed since 2027-01-02 (20d791b)
 
-Nothing structural changed since 2027-01-02; 1 file added and 1 changed content.
+Nothing structural changed since 2027-01-02; 1 file added and 6 changed content.
 
 ## What comes in
 
@@ -82,7 +82,7 @@ Beside the path, src/pipeline/runner.ts also calls src/discovery/git.ts, src/ext
 ## What this map cannot see
 
 - 9 reads use paths built at run time and are not named here.
-- 9 writes and 17 reads go to a path their caller passes, not to this repository.
+- 9 writes and 24 reads go to a path their caller passes, not to this repository.
 - 5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.
 - 2 commands are built at run time and not followed, 1 of them in tests.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
