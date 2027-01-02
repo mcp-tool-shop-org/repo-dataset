@@ -8,7 +8,7 @@ function makeMeta(overrides?: Partial<PairMetadata>): PairMetadata {
     id: "test", source: "code", repo_name: "test", file: "main.ts", language: "typescript",
     commit_sha: null, line_start: 1, line_end: 20,
     extractor_type: "code:function", extractor_version: "0.2.0",
-    extracted_at: new Date().toISOString(),
+    extracted_at: "2026-01-01T00:00:00.000Z",
     tokens: 100, char_count: 400, has_docstring: false, has_tests: false,
     complexity: "medium", quality_score: 0.6, signal_type: "implementation",
     ...overrides,
@@ -106,9 +106,9 @@ describe("FimFormatter", () => {
   it("different seeds produce different output", () => {
     const f1 = new FimFormatter(1.0, 0.5, 1);
     const f2 = new FimFormatter(1.0, 0.5, 999);
-    const result1 = f1.formatPair(makePair());
-    const result2 = f2.formatPair(makePair());
-    // With rate 1.0 both get FIM, but split points differ
-    assert.notEqual(result1, result2, "Different seeds should produce different output");
+    const result1 = JSON.parse(f1.formatPair(makePair()));
+    const result2 = JSON.parse(f2.formatPair(makePair()));
+    assert.deepEqual(result1.metadata, result2.metadata);
+    assert.notEqual(result1.text, result2.text, "Different seeds should produce different FIM text");
   });
 });
