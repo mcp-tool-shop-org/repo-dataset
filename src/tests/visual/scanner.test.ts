@@ -360,4 +360,42 @@ describe("scanVisualRepo — edge cases", () => {
       await rm(outside, { recursive: true, force: true });
     }
   });
+
+  it("discovers JSON constitution and rubric files in root and canon/ folders", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "visual-json-canon-"));
+    try {
+      await mkdir(join(dir, "canon"), { recursive: true });
+      await writeFile(
+        join(dir, "constitution.json"),
+        JSON.stringify({ id: "style.v1", rules: [{ id: "R-01", text: "Crisp silhouettes" }] }),
+      );
+      await writeFile(
+        join(dir, "rubric.json"),
+        JSON.stringify({ criteria: ["silhouette", "palette"] }),
+      );
+      await writeFile(
+        join(dir, "canon", "lane-constitution.json"),
+        JSON.stringify({ lane: "heroes" }),
+      );
+      await writeFile(
+        join(dir, "package.json"),
+        JSON.stringify({ name: "unrelated" }),
+      );
+
+      const info = await scanVisualRepo(dir, { validateImages: false });
+      assert.deepEqual(
+        info.canonDocs.map((d) => ({ rel: d.relativePath, lang: d.language })),
+        [
+          { rel: "canon/lane-constitution.json", lang: "json" },
+          { rel: "constitution.json", lang: "json" },
+        ],
+      );
+      assert.deepEqual(
+        info.rubricDocs.map((d) => ({ rel: d.relativePath, lang: d.language })),
+        [{ rel: "rubric.json", lang: "json" }],
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

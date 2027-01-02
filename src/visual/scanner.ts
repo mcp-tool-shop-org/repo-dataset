@@ -713,13 +713,56 @@ async function loadComparisons(repoPath: string, comparisons: ComparisonRecord[]
 
 // ── Canon doc scanning ──
 
+const CANON_JSON_RE = /(?:constitution|rubric|review|checklist)/i;
+
+function classifyCanonFilename(lowerName: string): "rubric" | "canon" {
+  if (lowerName.includes("rubric") || lowerName.includes("review") || lowerName.includes("checklist")) {
+    return "rubric";
+  }
+  return "canon";
+}
+
 async function scanCanonDocs(repoPath: string, canonDocs: FileEntry[], rubricDocs: FileEntry[]): Promise<void> {
   for (const dirName of ["canon", "docs"]) {
-    await scanMarkdownDir(repoPath, join(repoPath, dirName), canonDocs, rubricDocs, 10);
+    await scanCanonDir(repoPath, join(repoPath, dirName), canonDocs, rubricDocs, 10);
+  }
+  await scanRootCanonJson(repoPath, canonDocs, rubricDocs);
+}
+
+async function scanRootCanonJson(
+  repoPath: string,
+  canonDocs: FileEntry[],
+  rubricDocs: FileEntry[],
+): Promise<void> {
+  let entries;
+  try {
+    entries = await readdir(repoPath, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  entries.sort((a, b) => compareNames(a.name, b.name));
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink() || !entry.isFile()) continue;
+    const lower = entry.name.toLowerCase();
+    if (!lower.endsWith(".json") || !CANON_JSON_RE.test(lower)) continue;
+    const fullPath = join(repoPath, entry.name);
+    const relPath = relative(repoPath, fullPath).replace(/\\/g, "/");
+    if (!isInsideRepo(repoPath, relPath)) continue;
+    let size = 0;
+    try {
+      const s = await stat(fullPath);
+      size = s.size;
+    } catch { continue; }
+    const fileEntry: FileEntry = { path: fullPath, relativePath: relPath, language: "json", size };
+    if (classifyCanonFilename(lower) === "rubric") {
+      rubricDocs.push(fileEntry);
+    } else {
+      canonDocs.push(fileEntry);
+    }
   }
 }
 
-async function scanMarkdownDir(
+async function scanCanonDir(
   repoPath: string,
   dirPath: string,
   canonDocs: FileEntry[],
@@ -750,9 +793,12 @@ async function scanMarkdownDir(
     if (!isInsideRepo(repoPath, relPath)) continue;
 
     if (entry.isDirectory()) {
-      await scanMarkdownDir(repoPath, fullPath, canonDocs, rubricDocs, maxDepth - 1);
-    } else if (entry.isFile() && entry.name.toLowerCase().endsWith(".md")) {
+      await scanCanonDir(repoPath, fullPath, canonDocs, rubricDocs, maxDepth - 1);
+    } else if (entry.isFile()) {
       const lower = entry.name.toLowerCase();
+      const isMd = lower.endsWith(".md");
+      const isCanonJson = lower.endsWith(".json") && CANON_JSON_RE.test(lower);
+      if (!isMd && !isCanonJson) continue;
 
       let size = 0;
       try {
@@ -760,9 +806,14 @@ async function scanMarkdownDir(
         size = s.size;
       } catch { continue; }
 
-      const fileEntry: FileEntry = { path: fullPath, relativePath: relPath, language: "markdown", size };
+      const fileEntry: FileEntry = {
+        path: fullPath,
+        relativePath: relPath,
+        language: isMd ? "markdown" : "json",
+        size,
+      };
 
-      if (lower.includes("rubric") || lower.includes("review") || lower.includes("checklist")) {
+      if (classifyCanonFilename(lower) === "rubric") {
         rubricDocs.push(fileEntry);
       } else {
         canonDocs.push(fileEntry);
