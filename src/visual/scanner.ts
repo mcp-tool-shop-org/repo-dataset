@@ -519,10 +519,14 @@ function mergeRecord(asset: AssetRecord, record: Record<string, unknown>, record
   const view = pickString(record.view, canon?.view, identity?.view, taxonomy?.view);
   if (view) asset.view = view;
 
-  const rawTags = asRecord(record.tags) ?? asRecord(canon?.tags);
-  if (rawTags) {
-    asset.tags = sanitizeTags(rawTags);
+  const rawTags = record.tags ?? canon?.tags;
+  if (rawTags !== undefined) {
+    const parsedTags = sanitizeTags(rawTags);
+    if (Object.keys(parsedTags).length > 0) asset.tags = parsedTags;
   }
+
+  const parsedScores = extractRubricScores(record, judgment);
+  if (parsedScores) asset.scores = parsedScores;
 
   const mustHave = asStringArray(record.must_have) ?? asStringArray(canon?.must_have);
   if (mustHave) asset.must_have = mustHave;
@@ -562,15 +566,41 @@ function mergeRecord(asset: AssetRecord, record: Record<string, unknown>, record
   }
 }
 
-function sanitizeTags(raw: Record<string, unknown>): Record<string, string[]> {
+function sanitizeTags(raw: unknown): Record<string, string[]> {
+  if (Array.isArray(raw)) {
+    const items = raw.filter((x): x is string => typeof x === "string" && x.length > 0);
+    return items.length > 0 ? { general: items } : {};
+  }
+  const obj = asRecord(raw);
+  if (!obj) return {};
   const entries: Array<[string, string[]]> = [];
-  for (const [k, v] of Object.entries(raw)) {
+  for (const [k, v] of Object.entries(obj)) {
     if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
     if (Array.isArray(v)) {
       entries.push([k, v.filter((x): x is string => typeof x === "string")]);
     }
   }
   return Object.fromEntries(entries);
+}
+
+function extractRubricScores(
+  record: Record<string, unknown>,
+  judgment: Record<string, unknown> | undefined,
+): Record<string, number> | undefined {
+  const raw =
+    asRecord(record.scores) ??
+    asRecord(record.rubric_scores) ??
+    asRecord(judgment?.scores) ??
+    asRecord(judgment?.rubric_scores);
+  if (!raw) return undefined;
+  const entries: Array<[string, number]> = [];
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__" || k === "constructor" || k === "prototype") continue;
+    if (typeof v === "number" && Number.isFinite(v)) {
+      entries.push([k, v]);
+    }
+  }
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function recordToAsset(record: Record<string, unknown>, id: string, recordPath: string, repoPath?: string): AssetRecord {
@@ -586,7 +616,8 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
   }
 
   const rawStatus = pickString(record.status, judgment?.status) ?? "";
-  const rawTags = asRecord(record.tags) ?? asRecord(canon?.tags);
+  const rawTags = record.tags ?? canon?.tags;
+  const parsedScores = extractRubricScores(record, judgment);
   const rawAssertions = Array.isArray(record.canon_assertions)
     ? record.canon_assertions
     : Array.isArray(canon?.canon_assertions)
@@ -612,7 +643,7 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
     lane: pickString(record.lane, canon?.lane, taxonomy?.lane, record.detected_lane) ?? null,
     faction: pickString(record.faction, canon?.faction, identity?.faction, taxonomy?.faction, record.detected_group) ?? null,
     view: pickString(record.view, canon?.view, identity?.view, taxonomy?.view) ?? null,
-    tags: rawTags ? sanitizeTags(rawTags) : {},
+    tags: rawTags !== undefined ? sanitizeTags(rawTags) : {},
     must_have: asStringArray(record.must_have) ?? asStringArray(canon?.must_have) ?? [],
     must_not_have: asStringArray(record.must_not_have) ?? asStringArray(canon?.must_not_have) ?? [],
     canon_explanation: pickString(
@@ -625,6 +656,7 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
     failure_modes: asStringArray(record.failure_modes) ?? asStringArray(judgment?.failure_modes) ?? [],
     neighbors: asStringArray(record.neighbors) ?? [],
     canon_assertions: normalizeCanonAssertions(rawAssertions, fallbackReviewer),
+    ...(parsedScores && { scores: parsedScores }),
     record_path: recordPath,
     metadata_confidence: confidence,
     split: splitInfo.split ?? pathSplitInfo.split,

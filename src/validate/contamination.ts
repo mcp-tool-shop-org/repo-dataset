@@ -37,6 +37,9 @@ const SECRET_PATTERNS: SecretPattern[] = [
 // ── PII patterns (linear-time) ──
 
 const IPV4_REGEX = /\b(?:(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d\d?)\b/g;
+const SSN_REGEX = /\b(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g;
+const PHONE_REGEX = /(?<![\dA-Za-z._-])(?:\+1[-.\s])?(?:\(\d{3}\)[ \t.-]|\d{3}[-.])\d{3}[-.]\d{4}(?![\dA-Za-z._-])/g;
+const LONGEST_DEF_REGEX = /\b(?:def|function|fn)[ \t]+longest[ \t]*\(/i;
 
 // ── HumanEval benchmark function signatures ──
 // These are well-known function signatures from the HumanEval benchmark.
@@ -55,7 +58,6 @@ const BENCHMARK_SIGNATURES: string[] = [
   "rolling_max",
   "make_palindrome",
   "string_xor",
-  "longest",
   "greatest_common_divisor",
   "all_prefixes",
 ];
@@ -252,10 +254,18 @@ export function redactSensitiveText(text: string): string {
     out = replaceSpans(out, emailSpans, "[REDACTED]");
   }
 
-  // Redact IPv4 addresses
+  // Redact IPv4 addresses, SSNs, and US phone numbers
   IPV4_REGEX.lastIndex = 0;
   out = out.replace(IPV4_REGEX, "[REDACTED]");
   IPV4_REGEX.lastIndex = 0;
+
+  SSN_REGEX.lastIndex = 0;
+  out = out.replace(SSN_REGEX, "[REDACTED]");
+  SSN_REGEX.lastIndex = 0;
+
+  PHONE_REGEX.lastIndex = 0;
+  out = out.replace(PHONE_REGEX, "[REDACTED]");
+  PHONE_REGEX.lastIndex = 0;
 
   return out;
 }
@@ -394,6 +404,18 @@ export function piiScan(text: string): Array<{ name: string }> {
   }
   IPV4_REGEX.lastIndex = 0;
 
+  SSN_REGEX.lastIndex = 0;
+  if (SSN_REGEX.test(scrubbed)) {
+    hits.push({ name: "SSN" });
+  }
+  SSN_REGEX.lastIndex = 0;
+
+  PHONE_REGEX.lastIndex = 0;
+  if (PHONE_REGEX.test(scrubbed)) {
+    hits.push({ name: "Phone Number" });
+  }
+  PHONE_REGEX.lastIndex = 0;
+
   return hits;
 }
 
@@ -404,6 +426,9 @@ export function benchmarkSignatures(text: string): Array<{ name: string }> {
     if (lower.includes(sig)) {
       hits.push({ name: `HumanEval: ${sig}` });
     }
+  }
+  if (LONGEST_DEF_REGEX.test(text)) {
+    hits.push({ name: "HumanEval: longest" });
   }
   return hits;
 }

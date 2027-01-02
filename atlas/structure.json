@@ -13,7 +13,7 @@
           "path": ".github/dependabot.yml"
         },
         {
-          "hash": "2cb8a08557ac0871d281cc9bde83157ac93bc240532e67adaed80c6867127b5c",
+          "hash": "2c772df7871ecf636ecaca9ddc5df8088357c2819a282a90545e9905abe06b2f",
           "path": ".github/workflows/ci.yml"
         },
         {
@@ -497,64 +497,64 @@
           "failurePaths": [
             {
               "kind": "catch",
-              "line": 32
+              "line": 33
             },
             {
               "in": "detectRepoName",
               "kind": "catch",
-              "line": 151
+              "line": 152
             },
             {
               "in": "cmdGenerate",
               "kind": "catch",
-              "line": 165
+              "line": 166
             },
             {
               "in": "cmdGenerate",
               "kind": "catch",
-              "line": 247
+              "line": 251
             },
             {
               "in": "cmdInspect",
               "kind": "catch",
-              "line": 280
+              "line": 285
             },
             {
               "in": "cmdValidate",
               "kind": "catch",
-              "line": 336
+              "line": 341
             },
             {
               "in": "cmdVisualGenerate",
               "kind": "catch",
-              "line": 431
+              "line": 436
             },
             {
               "in": "cmdVisualInspect",
               "kind": "catch",
-              "line": 484
+              "line": 489
             },
             {
               "in": "cmdVisualValidate",
               "kind": "catch",
-              "line": 684
+              "line": 689
             },
             {
               "in": "cmdVisualValidate",
               "kind": "catch",
-              "line": 731
+              "line": 747
             },
             {
               "in": "cmdMerge",
               "kind": "catch",
-              "line": 901
+              "line": 920
             },
             {
               "kind": "catch",
-              "line": 1236
+              "line": 1265
             }
           ],
-          "hash": "9f9d69b89ba639b9b4e5fc640384ae945f85fba285144ea66ec7653cecbd7fe2",
+          "hash": "8e9f5278860969d3ef2fd6721a86b6c193cce2c295fbb3c77527601185f8b5ed",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/errors.ts",
@@ -563,6 +563,7 @@
             "src/pipeline/balance.ts",
             "src/pipeline/runner.ts",
             "src/types.ts",
+            "src/validate/contamination.ts",
             "src/validate/report.ts",
             "src/visual/formatters.ts",
             "src/visual/runner.ts",
@@ -573,7 +574,7 @@
             {
               "calls": [
                 {
-                  "line": 169,
+                  "line": 170,
                   "name": "isGitRepo",
                   "target": {
                     "file": "src/discovery/git.ts"
@@ -589,7 +590,7 @@
                       }
                     }
                   ],
-                  "line": 1055,
+                  "line": 1084,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -597,7 +598,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1056,
+                  "line": 1085,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -605,7 +606,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1062,
+                  "line": 1091,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -613,7 +614,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1063,
+                  "line": 1092,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -621,7 +622,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1070,
+                  "line": 1099,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -704,7 +705,7 @@
                       }
                     }
                   ],
-                  "line": 196,
+                  "line": 197,
                   "name": "runPipeline",
                   "target": {
                     "file": "src/pipeline/runner.ts"
@@ -762,7 +763,7 @@
                       }
                     }
                   ],
-                  "line": 202,
+                  "line": 203,
                   "name": "runValidation",
                   "target": {
                     "file": "src/validate/report.ts"
@@ -777,14 +778,14 @@
             {
               "calls": [
                 {
-                  "line": 284,
+                  "line": 289,
                   "name": "isGitRepo",
                   "target": {
                     "file": "src/discovery/git.ts"
                   }
                 },
                 {
-                  "line": 1055,
+                  "line": 1084,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -792,7 +793,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1056,
+                  "line": 1085,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
@@ -800,7 +801,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1062,
+                  "line": 1091,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -808,7 +809,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1063,
+                  "line": 1092,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
@@ -816,7 +817,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 1070,
+                  "line": 1099,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -824,7 +825,7 @@
                   "via": "buildConfig"
                 },
                 {
-                  "line": 295,
+                  "line": 300,
                   "name": "inspectPipeline",
                   "target": {
                     "file": "src/pipeline/runner.ts"
@@ -839,7 +840,7 @@
             {
               "calls": [
                 {
-                  "line": 344,
+                  "line": 349,
                   "name": "runValidation",
                   "target": {
                     "file": "src/validate/report.ts"
@@ -854,7 +855,7 @@
             {
               "calls": [
                 {
-                  "line": 802,
+                  "line": 821,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -862,7 +863,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 803,
+                  "line": 822,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -870,7 +871,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 845,
+                  "line": 864,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -878,7 +879,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 849,
+                  "line": 868,
                   "name": "isHoldoutSplit",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -886,7 +887,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 861,
+                  "line": 880,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -894,7 +895,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 443,
+                  "line": 448,
                   "name": "runVisualPipeline",
                   "target": {
                     "file": "src/visual/runner.ts"
@@ -909,7 +910,7 @@
             {
               "calls": [
                 {
-                  "line": 802,
+                  "line": 821,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -917,7 +918,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 803,
+                  "line": 822,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -925,7 +926,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 845,
+                  "line": 864,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -933,7 +934,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 849,
+                  "line": 868,
                   "name": "isHoldoutSplit",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -941,7 +942,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 861,
+                  "line": 880,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -949,7 +950,7 @@
                   "via": "buildVisualConfig"
                 },
                 {
-                  "line": 495,
+                  "line": 500,
                   "name": "inspectVisualPipeline",
                   "target": {
                     "file": "src/visual/runner.ts"
@@ -964,35 +965,57 @@
             {
               "calls": [
                 {
-                  "line": 802,
+                  "line": 719,
+                  "name": "extractRecordText",
+                  "target": {
+                    "file": "src/validate/contamination.ts"
+                  }
+                },
+                {
+                  "line": 753,
+                  "name": "validateContamination",
+                  "target": {
+                    "file": "src/validate/contamination.ts"
+                  }
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": true,
+              "isDefaultExport": false,
+              "name": "cmdVisualValidate"
+            },
+            {
+              "calls": [
+                {
+                  "line": 821,
                   "name": "isValidVisualFormat",
                   "target": {
                     "file": "src/visual/formatters.ts"
                   }
                 },
                 {
-                  "line": 803,
+                  "line": 822,
                   "name": "getAllVisualFormats",
                   "target": {
                     "file": "src/visual/formatters.ts"
                   }
                 },
                 {
-                  "line": 845,
+                  "line": 864,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
                   }
                 },
                 {
-                  "line": 849,
+                  "line": 868,
                   "name": "isHoldoutSplit",
                   "target": {
                     "file": "src/visual/splits.ts"
                   }
                 },
                 {
-                  "line": 861,
+                  "line": 880,
                   "name": "normalizeSplitName",
                   "target": {
                     "file": "src/visual/splits.ts"
@@ -1007,35 +1030,35 @@
             {
               "calls": [
                 {
-                  "line": 1055,
+                  "line": 1084,
                   "name": "isValidFormat",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 1056,
+                  "line": 1085,
                   "name": "getAllFormats",
                   "target": {
                     "file": "src/formatters/registry.ts"
                   }
                 },
                 {
-                  "line": 1062,
+                  "line": 1091,
                   "name": "isValidExtractor",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 1063,
+                  "line": 1092,
                   "name": "getAllExtractorNames",
                   "target": {
                     "file": "src/extractors/registry.ts"
                   }
                 },
                 {
-                  "line": 1070,
+                  "line": 1099,
                   "name": "getAutoBalanceConfig",
                   "target": {
                     "file": "src/pipeline/balance.ts"
@@ -1761,7 +1784,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "11caba219dc7d4da08029d74efd16bd284df31bf7b54d14a7669c52f6c7575d8",
+          "hash": "5e3714bc23888fe850705acb580c25f67f3eea48a4e70042efa4d374635c1731",
           "path": "src/tests/cli.test.ts",
           "spawns": [
             "src/cli.ts"
@@ -1881,7 +1904,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "e0720baad6db7e3f61bf03daefefaa88b0d6448fbf2d935c24e9f92c6fce6000",
+          "hash": "0364ee4a8369aa43184ddddd854fd84dbedb89e356a56fd112c0c9b850040894",
           "importsFiles": [
             "src/formatters/fim.ts",
             "src/types.ts"
@@ -2244,7 +2267,7 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "4c60d2861df0dd4217a0ed9a98e790b693fb14df26c607a55901a1d6f24d9ebd",
+          "hash": "61823c557792b9a8e377d95f69b7e6c2845c34f7e1e5f109d0c3cadff5950dcd",
           "importsFiles": [
             "src/visual/scanner.ts"
           ],
@@ -2274,10 +2297,30 @@
           "testFramework": "node --test"
         },
         {
-          "hash": "c93ce643eb5ae6e9e2cd25f31784f2d08a7336127b784052c91745ccd0b5dda7",
+          "hash": "a827f8a0704a72f9feff9f431ea649fca7bade78ef8eddf4a71053ca2209530b",
+          "importOrder": [
+            "src/visual/image.ts",
+            "src/visual/runner.ts",
+            "src/validate/contamination.ts"
+          ],
+          "importsFiles": [
+            "src/validate/contamination.ts",
+            "src/visual/image.ts",
+            "src/visual/runner.ts"
+          ],
+          "path": "src/tests/wave-g15-remediation.test.ts",
+          "spawns": [
+            "src/cli.ts"
+          ],
+          "testFramework": "node --test"
+        },
+        {
+          "hash": "d62c0f7db55ff150c45762601331fda019aa0098cadc0d963a46a5b3b41124a4",
           "path": "src/types.ts"
         },
         {
+          "entry": "redactSensitiveText",
+          "entryRule": 4,
           "exports": [
             "benchmarkSignatures",
             "extractRecordText",
@@ -2286,11 +2329,95 @@
             "secretScan",
             "validateContamination"
           ],
-          "hash": "88475e3d9d5b9112c0c86ef8eac1f912e43bc65d313041dd4a5feee80e61e818",
+          "hash": "9d86e4ef4c42f33dd843ff0381e99145c13a20bd4a3f96b2f6bcf124248fe80c",
           "importsFiles": [
             "src/validate/distribution.ts"
           ],
-          "path": "src/validate/contamination.ts"
+          "path": "src/validate/contamination.ts",
+          "sequences": [
+            {
+              "calls": [
+                {
+                  "line": 123,
+                  "name": "charCodeAt",
+                  "target": null
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "findUrlCredentialSpans"
+            },
+            {
+              "calls": [
+                {
+                  "line": 182,
+                  "name": "charCodeAt",
+                  "target": null
+                }
+              ],
+              "exported": false,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "findEmailSpans"
+            },
+            {
+              "calls": [
+                {
+                  "line": 123,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "findUrlCredentialSpans"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "redactSensitiveText"
+            },
+            {
+              "calls": [
+                {
+                  "line": 123,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "findUrlCredentialSpans"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "secretScan"
+            },
+            {
+              "calls": [
+                {
+                  "line": 123,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "findUrlCredentialSpans"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "piiScan"
+            },
+            {
+              "calls": [
+                {
+                  "line": 123,
+                  "name": "charCodeAt",
+                  "target": null,
+                  "via": "findUrlCredentialSpans"
+                }
+              ],
+              "exported": true,
+              "invokedAtTopLevel": false,
+              "isDefaultExport": false,
+              "name": "validateContamination"
+            }
+          ]
         },
         {
           "exports": [
@@ -2444,10 +2571,10 @@
             {
               "in": "loadDocTexts",
               "kind": "catch",
-              "line": 735
+              "line": 737
             }
           ],
-          "hash": "60c8c61691689246692e7aa0e10a01d3305897f81ce593ded60d6e8397f535a1",
+          "hash": "515bfb54b541e77b4129e1e2d4e55f6b036bd1ed2434775dd48d20116b033595",
           "importsFiles": [
             "src/types.ts",
             "src/visual/splits.ts"
@@ -2482,9 +2609,14 @@
               "in": "loadImage",
               "kind": "catch",
               "line": 206
+            },
+            {
+              "in": "resolveImageRef",
+              "kind": "catch",
+              "line": 305
             }
           ],
-          "hash": "b44c259b999c62b3e8cd47a1b5d3e1e1ef6a12e8e2b3d5f96e9dac07a22acd5c",
+          "hash": "144c213ce452c48d21fe723829603b3c5f47db3ed9e11f6635ec1f56d29dbaf9",
           "path": "src/visual/image.ts"
         },
         {
@@ -2502,20 +2634,20 @@
             {
               "in": "runVisualPipeline",
               "kind": "catch",
-              "line": 389
+              "line": 405
             },
             {
               "in": "runVisualPipeline",
               "kind": "catch",
-              "line": 411
+              "line": 427
             },
             {
               "in": "inspectVisualPipeline",
               "kind": "catch",
-              "line": 512
+              "line": 528
             }
           ],
-          "hash": "6f04a3a71275697ebc5be8875c809497f12a9ac355595d9c2acaeae08f582682",
+          "hash": "06fbcf1a1e408c9604714bff760962296e9fdb1dc525bd3312edaeda14abb2a1",
           "importsFiles": [
             "src/discovery/git.ts",
             "src/types.ts",
@@ -2664,7 +2796,7 @@
                   }
                 },
                 {
-                  "line": 422,
+                  "line": 438,
                   "name": "getHeadSha",
                   "target": {
                     "file": "src/discovery/git.ts"
@@ -2743,7 +2875,7 @@
                   "via": "collectAndFilterVisualUnits"
                 },
                 {
-                  "line": 495,
+                  "line": 511,
                   "name": "getVisualFormatter",
                   "target": {
                     "file": "src/visual/formatters.ts"
@@ -2826,50 +2958,60 @@
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 642
+              "line": 674
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 649
+              "line": 681
             },
             {
               "in": "loadComparisons",
-              "kind": "catch",
-              "line": 708
-            },
-            {
-              "in": "scanMarkdownDir",
-              "kind": "catch",
-              "line": 733
-            },
-            {
-              "in": "scanMarkdownDir",
               "kind": "catch",
               "line": 740
             },
             {
-              "in": "scanMarkdownDir",
+              "in": "scanRootCanonJson",
               "kind": "catch",
-              "line": 761
+              "line": 772
+            },
+            {
+              "in": "scanRootCanonJson",
+              "kind": "catch",
+              "line": 787
+            },
+            {
+              "in": "scanCanonDir",
+              "kind": "catch",
+              "line": 808
+            },
+            {
+              "in": "scanCanonDir",
+              "kind": "catch",
+              "line": 815
+            },
+            {
+              "in": "scanCanonDir",
+              "kind": "catch",
+              "line": 839
             },
             {
               "in": "validateAssetImages",
               "kind": "catch",
-              "line": 824
+              "line": 907
             },
             {
               "in": "tryRealpathNearest",
               "kind": "catch",
-              "line": 876
+              "line": 959
             },
             {
               "in": "isInsideRepo",
               "kind": "catch",
-              "line": 906
+              "line": 989
             }
           ],
-          "hash": "5690c2f06bf8c0a09b57f2e332a8b6f0c6da72fef7ccbd76118136df2b973075",
+          "hash": "a51883e1ebddb09d0472b4fb1327c68109d1855c53e65ee9481d5df7693b93a2",
           "importsFiles": [
             "src/types.ts",
             "src/visual/image.ts",
@@ -2912,7 +3054,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 15,
+          "reads": 16,
           "where": [
             "caller"
           ],
@@ -2954,10 +3096,10 @@
           "writes": 0
         }
       ],
-      "outsideReads": 20,
+      "outsideReads": 21,
       "outsideWrites": 9,
       "role": "code",
-      "testedBy": 34,
+      "testedBy": 35,
       "unresolvedSites": 0
     }
   ],
@@ -3047,11 +3189,11 @@
           "lines": [
             {
               "file": ".github/workflows/ci.yml",
-              "line": 47
+              "line": 49
             },
             {
               "file": ".github/workflows/ci.yml",
-              "line": 61
+              "line": 68
             },
             {
               "file": "site/package-lock.json",
@@ -3146,7 +3288,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "readers": [],
@@ -3483,7 +3625,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "readers": [],
@@ -3701,10 +3843,10 @@
     }
   ],
   "edges": [],
-  "engine": "1.29.0",
+  "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "b76e6d91ff15226942eade4abff5e2832d659161",
-    "tracked": 141
+    "commit": "5e591fa7a1209ddbc159bc4a79433c2e2f02e6a0",
+    "tracked": 142
   },
   "landings": [
     {
@@ -4080,7 +4222,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 52,
+  "testFiles": 53,
   "testsNotRun": [
     "src/tests/balance.test.ts",
     "src/tests/cli.test.ts",
@@ -4115,7 +4257,8 @@
     "src/tests/visual/image.test.ts",
     "src/tests/visual/runner.test.ts",
     "src/tests/visual/scanner.test.ts",
-    "src/tests/visual/sdlab-isolation.test.ts"
+    "src/tests/visual/sdlab-isolation.test.ts",
+    "src/tests/wave-g15-remediation.test.ts"
   ],
   "unassigned": []
 }
