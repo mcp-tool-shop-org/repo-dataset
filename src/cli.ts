@@ -19,6 +19,7 @@ import { getAutoBalanceConfig } from "./pipeline/balance.js";
 import { runValidation } from "./validate/report.js";
 import { runVisualPipeline, inspectVisualPipeline } from "./visual/runner.js";
 import { isValidVisualFormat, getAllVisualFormats } from "./visual/formatters.js";
+import { isHoldoutSplit, normalizeSplitName } from "./visual/splits.js";
 import { RepoDatasetError, ErrorCodes } from "./errors.js";
 import type { PipelineConfig, OutputFormat, ExtractorName, BalanceConfig, VisualPipelineConfig, VisualOutputFormat, VisualExtractorName } from "./types.js";
 
@@ -447,6 +448,10 @@ async function cmdVisualGenerate(args: string[]): Promise<void> {
     ok(`Structure: ${result.structureTier}`);
     ok(`Assets found: ${result.totalAssets}`);
     ok(`Records linked: ${result.yield.assetsWithRecords} (${Math.round(result.yield.recordCoverage * 100)}%)`);
+    if (result.splitIsolation && (result.splitIsolation.splitsDetected.length > 0 || result.splitIsolation.excludedHoldoutAssets > 0)) {
+      const iso = result.splitIsolation;
+      ok(`Split isolation: active=${iso.activeSplit ?? "default"} | holdouts excluded=${iso.excludedHoldoutAssets} | other splits excluded=${iso.excludedSplitAssets}`);
+    }
     log("");
     log(`${CYAN}Training units:${RESET}`);
     log(`  classification .... ${result.classificationPairs}`);
@@ -501,6 +506,16 @@ async function cmdVisualInspect(args: string[]): Promise<void> {
     log(`  in comparisons .......... ${result.yield.assetsInComparisons}`);
     log(`  with canon links ........ ${result.yield.assetsWithCanonLinks}`);
     log(`  orphan .................. ${result.yield.orphanAssets}  (${Math.round(result.yield.wasteRate * 100)}%)`);
+    if (result.splitIsolation && (result.splitIsolation.splitsDetected.length > 0 || result.splitIsolation.excludedHoldoutAssets > 0)) {
+      const iso = result.splitIsolation;
+      log("");
+      log(`  ${CYAN}Split isolation:${RESET}`);
+      log(`  active split ............ ${iso.activeSplit ?? "default"}`);
+      log(`  splits detected ......... ${iso.splitsDetected.join(", ") || "none"}`);
+      log(`  holdouts excluded ....... ${iso.excludedHoldoutAssets}`);
+      log(`  other splits excluded ... ${iso.excludedSplitAssets}`);
+      log(`  cross-split comps drop .. ${iso.excludedCrossSplitComparisons}`);
+    }
     log("");
     log(`  ${CYAN}Comparisons:${RESET}`);
     log(`  explicit (human) ........ ${result.yield.explicitComparisons}`);
@@ -824,6 +839,28 @@ function buildVisualConfig(repoPath: string, args: string[]): VisualPipelineConf
   const seedStr = getFlagValue(args, "seed");
   const seed = seedStr !== undefined ? parseSeedFlag(seedStr) : undefined;
 
+  const splitStr = getFlagValue(args, "split");
+  let split: string | undefined;
+  if (splitStr !== undefined) {
+    const normalized = normalizeSplitName(splitStr);
+    if (!normalized) {
+      fail("INVALID_FLAG", `Invalid value for --split: "${splitStr}"`, "Provide a split name such as train, val, or test");
+    }
+    if (isHoldoutSplit(normalized)) {
+      fail(
+        "HOLDOUT_ISOLATION",
+        `Cannot target sealed holdout split "${splitStr}"`,
+        "Sealed holdouts are strictly isolated and cannot be exported into training datasets.",
+      );
+    }
+    split = normalized;
+  }
+
+  const excludeSplitsStr = getFlagValue(args, "exclude-splits");
+  const excludeSplits = excludeSplitsStr !== undefined
+    ? excludeSplitsStr.split(",").map((s) => normalizeSplitName(s)).filter((s): s is string => s !== null)
+    : undefined;
+
   return {
     repoPath,
     repoName: getFlagValue(args, "repo-name") || basename(repoPath),
@@ -840,6 +877,8 @@ function buildVisualConfig(repoPath: string, args: string[]): VisualPipelineConf
     ...(minResolution !== undefined && { minResolution }),
     ...(maxResolution !== undefined && { maxResolution }),
     ...(seed !== undefined && { seed }),
+    ...(split !== undefined && { split }),
+    ...(excludeSplits !== undefined && excludeSplits.length > 0 && { excludeSplits }),
   };
 }
 
@@ -949,6 +988,8 @@ function cmdInfo(): void {
   log("  --max-per-task <n>         Cap visual training units per task type");
   log("  --min-resolution <px>      Minimum image width/height in pixels (default: 32)");
   log("  --max-resolution <px>      Maximum image width/height in pixels (default: 4096)");
+  log("  --split <name>             Restrict to a single split (e.g., train, val, test; holdouts forbidden)");
+  log("  --exclude-splits <list>    Comma-separated split names to exclude");
   log("  --seed <n>                 PRNG seed for deterministic sampling (default: 42)");
 }
 
@@ -999,6 +1040,8 @@ function printHelp(): void {
   log("  --max-per-task <n>          Cap visual training units per task type");
   log("  --min-resolution <px>       Minimum image dimension in pixels (default: 32)");
   log("  --max-resolution <px>       Maximum image dimension in pixels (default: 4096)");
+  log("  --split <name>              Target a single split (default excludes eval/holdout splits)");
+  log("  --exclude-splits <list>     Comma-separated split names to exclude");
   log("");
   log(`${CYAN}General Flags:${RESET}`);
   log("  --json                      JSON output for automation");
