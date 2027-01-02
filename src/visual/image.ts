@@ -1,6 +1,6 @@
 /** Zero-dependency image validation, dimension parsing, and base64 encoding */
 
-import { readFile } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 
 export interface ImageInfo {
   format: "png" | "jpeg" | "webp";
@@ -285,7 +285,46 @@ export async function resolveImageRef(
       error: "path escapes repository",
     };
   }
-  const result = await loadImage(fullPath, embed);
+
+  let realTarget: string;
+  try {
+    const realRoot = await realpath(resolvedRoot);
+    realTarget = await realpath(fullPath);
+    const realRel = relative(realRoot, realTarget);
+    if (realRel === ".." || realRel.startsWith("../") || realRel.startsWith("..\\") || isAbsolute(realRel)) {
+      return {
+        path: relativePath,
+        format: guessFormatFromExtension(relativePath),
+        width: 0,
+        height: 0,
+        bytes: 0,
+        valid: false,
+        error: "path escapes repository",
+      };
+    }
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+      return {
+        path: relativePath,
+        format: guessFormatFromExtension(relativePath),
+        width: 0,
+        height: 0,
+        bytes: 0,
+        valid: false,
+        error: "file not found",
+      };
+    }
+    return {
+      path: relativePath,
+      format: guessFormatFromExtension(relativePath),
+      width: 0,
+      height: 0,
+      bytes: 0,
+      valid: false,
+      error: "path escapes repository",
+    };
+  }
+  const result = await loadImage(realTarget, embed);
 
   if (!result) {
     return {

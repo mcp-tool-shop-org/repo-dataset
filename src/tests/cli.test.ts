@@ -180,6 +180,7 @@ export function addNumbers(a: number, b: number): number {
         "generate",
         "--json",
         "--auto-balance",
+        "--extractors", "code,docs",
         "--include-metadata",
         "--validate",
         "--seed", "7",
@@ -191,9 +192,25 @@ export function addNumbers(a: number, b: number): number {
       const parsed = JSON.parse(res.stdout);
       assert.ok(parsed.pairsAfterBalance > 0);
       assert.ok(parsed.validation?.structural?.pass === true);
+      assert.ok(parsed.validation?.contamination?.pass === true);
       const manifest = JSON.parse(await readFile(parsed.manifestPath, "utf-8"));
       assert.match(manifest.dataset_sha256, /^[0-9a-f]{64}$/);
       assert.equal("path" in manifest.source_repo, false);
+
+      // With commits extractor emitting commit author email PII, --validate must fail with exit 1
+      const piiOut = join(tempDir, "gen-out-pii");
+      const piiRes = run([
+        "generate",
+        "--json",
+        "--extractors", "commits",
+        "--validate",
+        "--min-tokens", "5",
+        "--output", piiOut,
+        repoDir,
+      ]);
+      assert.equal(piiRes.exitCode, 1);
+      const piiParsed = JSON.parse(piiRes.stdout);
+      assert.equal(piiParsed.validation?.contamination?.pass, false);
     });
 
     it("generate --stdout streams JSONL to stdout", () => {
@@ -322,6 +339,7 @@ export function addNumbers(a: number, b: number): number {
       const outBal = join(tempDir, "gen-text-bal");
       const genText = run([
         "generate",
+        "--extractors", "code,docs",
         "--balance", "code:3,docs:1",
         "--max-pairs", "code:10,docs:5",
         "--pipe-to-backpropagate",

@@ -363,15 +363,31 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
   let written = 0;
   let skippedUnits = 0;
 
-  // Track unique image paths for copying
+  // Track unique source image paths for copying; when copying images into
+  // <outputDir>/images/<relPath>, rewrite emitted unit paths to match.
   const imagePaths = new Set<string>();
+  const prefixCopiedImages = config.copyImages && !config.embed;
 
   await new Promise<void>((resolveWrite, rejectWrite) => {
     stream.on("error", rejectWrite);
 
     for (const unit of balancedUnits) {
       try {
-        const line = formatter.formatUnit(unit);
+        const formatTarget = prefixCopiedImages
+          ? {
+              ...unit,
+              images: unit.images.map((p) => {
+                const norm = p.replace(/\\/g, "/");
+                return norm.startsWith("images/") ? norm : `images/${norm}`;
+              }),
+              imageRefs: unit.imageRefs.map((ref) => {
+                if (ref.base64 || !ref.path) return ref;
+                const norm = ref.path.replace(/\\/g, "/");
+                return { ...ref, path: norm.startsWith("images/") ? norm : `images/${norm}` };
+              }),
+            }
+          : unit;
+        const line = formatter.formatUnit(formatTarget);
         if (!line) continue;
 
         const chunk = line + "\n";

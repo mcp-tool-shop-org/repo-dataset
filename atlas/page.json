@@ -25,70 +25,35 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 2,
+      "added": 1,
       "assigned": 0,
-      "changed": 28,
+      "changed": 11,
       "moved": 0,
-      "parts": 4,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI's push trigger now also names `main`.",
-        "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "CI now also runs site/astro.config.mjs and site/src/.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "site/astro.config.mjs",
-          "site/src/"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "Publish now also starts by hand.",
-        "subjects": [
-          ".github/workflows/publish.yml"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "package.json is now also read by .github/workflows/publish.yml, src/tests/visual/extractors.test.ts, src/tests/visual/runner.test.ts, src/visual/extractors.ts and src/visual/runner.ts.",
-        "subjects": [
-          "package.json",
-          ".github/workflows/publish.yml",
-          "src/tests/visual/extractors.test.ts",
-          "src/tests/visual/runner.test.ts",
-          "src/visual/extractors.ts",
-          "src/visual/runner.ts"
-        ]
-      },
-      {
         "kind": "counts",
-        "sentence": "2 files added and 28 changed content, across 4 parts.",
+        "sentence": "Nothing structural changed since 2027-01-02; 1 file added and 11 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "bb19119e90322c1ea68be0191f8ffb52f0b53294",
-      "generatedAt": "2026-12-29T09:18:45.821Z"
+      "commit": "b76e6d91ff15226942eade4abff5e2832d659161",
+      "generatedAt": "2027-01-02T00:55:11.130Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "b76e6d91ff15226942eade4abff5e2832d659161",
+  "commit": "5e591fa7a1209ddbc159bc4a79433c2e2f02e6a0",
   "defaultBranch": "main",
-  "derived": "5 parts, mostly TypeScript (80 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
+  "derived": "5 parts, mostly TypeScript (81 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
   "doors": [
     {
       "builds": [
@@ -111,7 +76,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "runs": [
@@ -178,7 +143,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 78
+          "files": 79
         }
       ],
       "runs": [
@@ -278,12 +243,12 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.29.0",
+  "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T00:55:11.130Z",
+  "generatedAt": "2027-01-02T09:20:24.502Z",
   "limits": [
     "8 reads use paths built at run time and are not named here.",
-    "9 writes and 15 reads go to a path their caller passes, not to this repository.",
+    "9 writes and 16 reads go to a path their caller passes, not to this repository.",
     "5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.",
     "2 commands are built at run time and not followed, 1 of them in tests.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
@@ -323,9 +288,9 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 52,
+  "testFiles": 53,
   "testedBy": {
-    "src": 34
+    "src": 35
   },
   "testedCodeParts": 1,
   "unnamedWrites": 0,

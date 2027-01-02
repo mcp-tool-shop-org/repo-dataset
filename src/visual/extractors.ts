@@ -152,6 +152,7 @@ export function* extractAssetRecords(
         ],
         binding,
         label: asset.status === "approved",
+        ...(asset.scores && Object.keys(asset.scores).length > 0 && { scores: asset.scores }),
         metadata: {
           source_repo: repoInfo.name,
           extractor: "asset_record",
@@ -183,6 +184,7 @@ export function* extractAssetRecords(
         ],
         binding,
         label: false,
+        ...(asset.scores && Object.keys(asset.scores).length > 0 && { scores: asset.scores }),
         metadata: {
           source_repo: repoInfo.name,
           extractor: "asset_record",

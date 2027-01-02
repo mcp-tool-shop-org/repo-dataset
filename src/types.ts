@@ -205,6 +205,7 @@ export interface AssetRecord {
   failure_modes: string[];
   neighbors: string[];
   canon_assertions: CanonAssertion[];
+  scores?: Record<string, number>;
   record_path: string | null;
   metadata_confidence: number;
   split?: string | null;

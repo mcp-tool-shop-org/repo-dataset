@@ -17,6 +17,7 @@ import { isValidFormat, getAllFormats } from "./formatters/registry.js";
 import { isValidExtractor, getAllExtractorNames } from "./extractors/registry.js";
 import { getAutoBalanceConfig } from "./pipeline/balance.js";
 import { runValidation } from "./validate/report.js";
+import { validateContamination, extractRecordText } from "./validate/contamination.js";
 import { runVisualPipeline, inspectVisualPipeline } from "./visual/runner.js";
 import { isValidVisualFormat, getAllVisualFormats } from "./visual/formatters.js";
 import { isHoldoutSplit, normalizeSplitName } from "./visual/splits.js";
@@ -200,6 +201,9 @@ async function cmdGenerate(args: string[]): Promise<void> {
   let validationReport: import("./validate/report.js").ValidationReport | null = null;
   if (wantValidate && result.outputPath && result.outputPath !== "(dry run)") {
     validationReport = await runValidation(result.outputPath);
+    if (!validationReport.structural.pass || !validationReport.contamination.pass) {
+      process.exitCode = 1;
+    }
   }
 
   if (config.json) {
@@ -253,7 +257,8 @@ async function cmdGenerate(args: string[]): Promise<void> {
       logFn("");
       const s = validationReport.scoring;
       const vIcon = validationReport.structural.pass ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
-      console.error(`${CYAN}Validation:${RESET} ${s.score}/100 (${s.grade}) | Structural: ${vIcon} | Trainability: ${s.trainability}`);
+      const cIcon = validationReport.contamination.pass ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET}`;
+      console.error(`${CYAN}Validation:${RESET} ${s.score}/100 (${s.grade}) | Structural: ${vIcon} | Contamination: ${cIcon} (${validationReport.contamination.totalFindings} findings) | Trainability: ${s.trainability}`);
     }
   }
 
@@ -698,6 +703,7 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   let totalUnits = 0;
   const taskCountsMap = new Map<string, number>();
   const extractorCountsMap = new Map<string, number>();
+  const contaminationPairs: Array<{ tokens: number; source: string; signalType: string; text: string; instruction: string; fullText: string }> = [];
 
   for (const line of lines) {
     try {
@@ -709,6 +715,16 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
       const obj = parsed as Record<string, unknown>;
       validLines++;
       totalUnits++;
+
+      const fullText = extractRecordText(obj);
+      contaminationPairs.push({
+        tokens: 0,
+        source: "visual",
+        signalType: "visual",
+        text: fullText,
+        instruction: "",
+        fullText,
+      });
 
       const meta = obj.metadata && typeof obj.metadata === "object" && !Array.isArray(obj.metadata)
         ? (obj.metadata as Record<string, unknown>)
@@ -734,10 +750,11 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   }
   const taskCounts: Record<string, number> = Object.fromEntries(taskCountsMap);
   const extractorCounts: Record<string, number> = Object.fromEntries(extractorCountsMap);
+  const contamination = validateContamination(contaminationPairs);
 
   const triangleRate = totalUnits > 0 ? Math.round((triangleComplete / totalUnits) * 100) : 0;
   const bindingRate = totalUnits > 0 ? Math.round((hasBindingField / totalUnits) * 100) : 0;
-  const pass = validLines > 0 && invalidLines === 0;
+  const pass = validLines > 0 && invalidLines === 0 && contamination.pass;
 
   if (!pass) {
     process.exitCode = 1;
@@ -755,6 +772,7 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
       inferredBindingCount,
       triangleComplete,
       triangleCompletionRate: triangleRate,
+      contamination,
       taskCounts,
       extractorCounts,
     }, null, 2));
@@ -766,6 +784,7 @@ async function cmdVisualValidate(args: string[]): Promise<void> {
   log("");
   log(`  File: ${resolved}`);
   log(`  Lines: ${lines.length}  |  Valid JSON: ${validLines}  |  Invalid: ${invalidLines}`);
+  log(`  Contamination: ${contamination.pass ? `${GREEN}PASS${RESET}` : `${RED}FAIL${RESET} (${contamination.totalFindings} finding(s))`}`);
   log("");
 
   log(`${CYAN}BINDING INTEGRITY${RESET}`);
@@ -931,6 +950,16 @@ async function cmdMerge(args: string[]): Promise<void> {
     out.end(() => resolve());
     out.on("error", reject);
   });
+
+  if (hasFlag(args, "json")) {
+    console.log(JSON.stringify({
+      output: resolvedOutput,
+      inputFiles: inputs.length,
+      uniqueLines,
+      duplicatesRemoved: dupeCount,
+    }, null, 2));
+    return;
+  }
 
   log(`Merged ${inputs.length} files → ${uniqueLines} unique pairs (${dupeCount} duplicates removed)`);
 }
