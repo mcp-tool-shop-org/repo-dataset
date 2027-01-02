@@ -1,7 +1,7 @@
 /** Commit extractor — generates explain/implement pairs from git history */
 
 import { createHash } from "node:crypto";
-import { gitLog, gitDiff } from "../discovery/git.js";
+import { gitLog, gitDiff, gitDiffBatch } from "../discovery/git.js";
 import { shouldInclude } from "../discovery/filters.js";
 import { estimateTokens } from "../pipeline/tokens.js";
 import type { Extractor, ExtractedPair, ExtractionContext, PairMetadata } from "../types.js";
@@ -16,6 +16,7 @@ export class CommitExtractor implements Extractor {
     const commits = await gitLog(ctx.repoPath, ctx.config.maxCommits);
 
     const hasFilters = ctx.config.include.length > 0 || ctx.config.exclude.length > 0;
+    const eligible: Array<{ commit: (typeof commits)[number]; effectiveFiles: string[] }> = [];
 
     for (const commit of commits) {
       if (commit.message.startsWith("Merge ")) continue;
@@ -28,12 +29,17 @@ export class CommitExtractor implements Extractor {
         );
         if (effectiveFiles.length === 0) continue;
       }
+      eligible.push({ commit, effectiveFiles });
+    }
 
-      const diff = await gitDiff(
-        ctx.repoPath,
-        commit.sha,
-        hasFilters ? effectiveFiles : undefined
-      );
+    const batchedDiffs = !hasFilters
+      ? await gitDiffBatch(ctx.repoPath, eligible.map((e) => e.commit.sha))
+      : null;
+
+    for (const { commit, effectiveFiles } of eligible) {
+      const diff = batchedDiffs
+        ? (batchedDiffs.get(commit.sha) ?? "")
+        : await gitDiff(ctx.repoPath, commit.sha, effectiveFiles);
       if (!diff) continue;
 
       const trimmedDiff = trimDiff(diff, ctx.config.maxTokens);

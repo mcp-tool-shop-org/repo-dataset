@@ -27,7 +27,7 @@
     "fileCounts": {
       "added": 1,
       "assigned": 0,
-      "changed": 1,
+      "changed": 6,
       "moved": 0,
       "parts": 1,
       "removed": 0,
@@ -36,13 +36,13 @@
     "items": [
       {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2027-01-02; 1 file added and 1 changed content.",
+        "sentence": "Nothing structural changed since 2027-01-02; 1 file added and 6 changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "5e591fa7a1209ddbc159bc4a79433c2e2f02e6a0",
-      "generatedAt": "2027-01-02T09:20:24.502Z"
+      "commit": "20d791b6a7b4cbc062e90c9558b5352d92b2c189",
+      "generatedAt": "2027-01-02T12:53:41.987Z"
     },
     "unchanged": true
   },
@@ -51,9 +51,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "20d791b6a7b4cbc062e90c9558b5352d92b2c189",
+  "commit": "70e7c029c0783e154330e4f8fe741b6853a36829",
   "defaultBranch": "main",
-  "derived": "5 parts, mostly TypeScript (82 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
+  "derived": "5 parts, mostly TypeScript (83 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
   "doors": [
     {
       "builds": [
@@ -76,7 +76,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 80
+          "files": 81
         }
       ],
       "runs": [
@@ -143,7 +143,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 80
+          "files": 81
         }
       ],
       "runs": [
@@ -245,10 +245,10 @@
   "edges": [],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T12:53:41.987Z",
+  "generatedAt": "2027-01-02T15:26:19.717Z",
   "limits": [
     "9 reads use paths built at run time and are not named here.",
-    "9 writes and 17 reads go to a path their caller passes, not to this repository.",
+    "9 writes and 24 reads go to a path their caller passes, not to this repository.",
     "5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.",
     "2 commands are built at run time and not followed, 1 of them in tests.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
@@ -288,9 +288,9 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 54,
+  "testFiles": 55,
   "testedBy": {
-    "src": 36
+    "src": 37
   },
   "testedCodeParts": 1,
   "unnamedWrites": 0,

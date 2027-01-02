@@ -4,7 +4,12 @@ import { readFile } from "node:fs/promises";
 import { basename, dirname, join, extname } from "node:path";
 import { createHash } from "node:crypto";
 import { estimateTokens } from "../pipeline/tokens.js";
-import { parseFileImports, matchImportsToSources } from "./imports.js";
+import {
+  buildSourceFileIndex,
+  matchImportsToSources,
+  parseImportsFromContent,
+  type SourceFileIndex,
+} from "./imports.js";
 import type { Extractor, ExtractedPair, ExtractionContext, FileEntry, PairMetadata } from "../types.js";
 
 const EXTRACTOR_VERSION = "0.3.0";
@@ -22,25 +27,43 @@ export class TestExtractor implements Extractor {
   description = "Pairs test files with source files using import analysis and tiered matching";
 
   async *extract(ctx: ExtractionContext): AsyncIterable<ExtractedPair> {
+    const sourceIndex = buildSourceFileIndex(ctx.repoInfo.sourceFiles);
+    const sourceContentCache = new Map<string, string | null>();
+
     for (const testFile of ctx.repoInfo.testFiles) {
       // Skip test helpers
       if (TEST_HELPER_NAMES.has(basename(testFile.relativePath))) continue;
       if (testFile.relativePath.includes("common/mod.rs")) continue;
 
-      // Tiered matching
-      const match = await findSourceFile(testFile, ctx.repoInfo.sourceFiles, ctx.repoPath);
-      if (!match) continue;
-
+      // Read test file once and reuse for both import analysis and pair generation
       let testContent: string;
-      let sourceContent: string;
       try {
         testContent = await readFile(testFile.path, "utf-8");
-        sourceContent = await readFile(match.file.path, "utf-8");
       } catch {
         continue;
       }
+      if (!testContent.trim()) continue;
 
-      if (!testContent.trim() || !sourceContent.trim()) continue;
+      // Tiered matching using prebuilt O(1) source file index
+      const match = findSourceFile(
+        testFile,
+        testContent,
+        ctx.repoInfo.sourceFiles,
+        sourceIndex,
+        ctx.repoPath
+      );
+      if (!match) continue;
+
+      let sourceContent = sourceContentCache.get(match.file.path);
+      if (sourceContent === undefined) {
+        try {
+          sourceContent = await readFile(match.file.path, "utf-8");
+        } catch {
+          sourceContent = null;
+        }
+        sourceContentCache.set(match.file.path, sourceContent);
+      }
+      if (!sourceContent || !sourceContent.trim()) continue;
 
       const sourceTokens = estimateTokens(sourceContent);
       const testTokens = estimateTokens(testContent);
@@ -109,14 +132,20 @@ interface MatchResult {
   method: string;
 }
 
-async function findSourceFile(
+function findSourceFile(
   testFile: FileEntry,
+  testContent: string,
   sourceFiles: FileEntry[],
+  sourceIndex: SourceFileIndex,
   projectRoot: string
-): Promise<MatchResult | null> {
-  // Tier 1: Import graph
-  const imports = await parseFileImports(testFile.path, testFile.language, projectRoot);
-  const importMatches = matchImportsToSources(imports.filter((i) => i.isProjectInternal), sourceFiles);
+): MatchResult | null {
+  // Tier 1: Import graph (reuses pre-read testContent and O(1) source index)
+  const imports = parseImportsFromContent(testContent, testFile.path, testFile.language, projectRoot);
+  const importMatches = matchImportsToSources(
+    imports.filter((i) => i.isProjectInternal),
+    sourceFiles,
+    sourceIndex
+  );
   if (importMatches.length === 1) {
     return { file: importMatches[0], confidence: "high", method: "import" };
   }
@@ -127,34 +156,35 @@ async function findSourceFile(
   if (importMatches.length >= 4) return null;
 
   // Tier 2: Language-specific conventions
-  const convention = matchByConvention(testFile, sourceFiles);
+  const convention = matchByConvention(testFile, sourceIndex);
   if (convention) return convention;
 
   // Tier 3: Filename stripping
-  const stripped = matchByFilenameStrip(testFile, sourceFiles);
+  const stripped = matchByFilenameStrip(testFile, sourceIndex);
   if (stripped) return stripped;
 
   // Tier 4: Directory traversal
-  const dirMatch = matchByDirectorySearch(testFile, sourceFiles);
+  const dirMatch = matchByDirectorySearch(testFile, sourceIndex);
   if (dirMatch) return dirMatch;
 
   return null;
 }
 
-function matchByConvention(testFile: FileEntry, sourceFiles: FileEntry[]): MatchResult | null {
+function matchByConvention(testFile: FileEntry, sourceIndex: SourceFileIndex): MatchResult | null {
   const rel = testFile.relativePath;
+  const byRelPath = sourceIndex.byRelPath;
 
   // Go: same directory, strip _test.go
   if (testFile.language === "go" && rel.endsWith("_test.go")) {
     const sourcePath = rel.replace(/_test\.go$/, ".go");
-    const found = sourceFiles.find((sf) => sf.relativePath === sourcePath);
+    const found = byRelPath.get(sourcePath);
     if (found) return { file: found, confidence: "high", method: "go-convention" };
   }
 
   // Java: src/test/ → src/main/ mirror
   if ((testFile.language === "java" || testFile.language === "kotlin") && rel.includes("src/test/")) {
     const sourcePath = rel.replace("src/test/", "src/main/").replace(/Test\.\w+$/, (m) => m.replace("Test", ""));
-    const found = sourceFiles.find((sf) => sf.relativePath === sourcePath);
+    const found = byRelPath.get(sourcePath);
     if (found) return { file: found, confidence: "high", method: "java-mirror" };
   }
 
@@ -162,7 +192,7 @@ function matchByConvention(testFile: FileEntry, sourceFiles: FileEntry[]): Match
   if (testFile.language === "ruby" && rel.includes("spec/")) {
     const stripped = rel.replace(/^spec\//, "").replace(/_spec\.rb$/, ".rb");
     for (const prefix of ["app/", "lib/"]) {
-      const found = sourceFiles.find((sf) => sf.relativePath === prefix + stripped);
+      const found = byRelPath.get(prefix + stripped);
       if (found) return { file: found, confidence: "high", method: "ruby-rspec" };
     }
   }
@@ -170,31 +200,31 @@ function matchByConvention(testFile: FileEntry, sourceFiles: FileEntry[]): Match
   // C#: .Tests/ → /
   if (testFile.language === "csharp" && rel.includes(".Tests/")) {
     const sourcePath = rel.replace(/\.Tests[/\\]/, "/").replace(/Tests\.cs$/, ".cs");
-    const found = sourceFiles.find((sf) => sf.relativePath === sourcePath);
+    const found = byRelPath.get(sourcePath);
     if (found) return { file: found, confidence: "high", method: "csharp-mirror" };
   }
 
   // Elixir: test/foo_test.exs → lib/foo.ex
   if (testFile.language === "elixir" && rel.startsWith("test/")) {
     const sourcePath = rel.replace(/^test\//, "lib/").replace(/_test\.exs$/, ".ex");
-    const found = sourceFiles.find((sf) => sf.relativePath === sourcePath);
+    const found = byRelPath.get(sourcePath);
     if (found) return { file: found, confidence: "high", method: "elixir-convention" };
   }
 
   return null;
 }
 
-function matchByFilenameStrip(testFile: FileEntry, sourceFiles: FileEntry[]): MatchResult | null {
+function matchByFilenameStrip(testFile: FileEntry, sourceIndex: SourceFileIndex): MatchResult | null {
   const testName = basename(testFile.relativePath);
   const sourceName = stripTestSuffix(testName);
   if (sourceName === testName) return null; // no suffix found to strip
 
-  const match = sourceFiles.find((sf) => basename(sf.relativePath) === sourceName);
+  const match = sourceIndex.byBaseName.get(sourceName);
   if (match) return { file: match, confidence: "medium", method: "filename-strip" };
   return null;
 }
 
-function matchByDirectorySearch(testFile: FileEntry, sourceFiles: FileEntry[]): MatchResult | null {
+function matchByDirectorySearch(testFile: FileEntry, sourceIndex: SourceFileIndex): MatchResult | null {
   const testName = basename(testFile.relativePath);
   const sourceName = stripTestSuffix(testName);
   if (sourceName === testName) return null;
@@ -203,9 +233,7 @@ function matchByDirectorySearch(testFile: FileEntry, sourceFiles: FileEntry[]): 
   const alternates = getAlternateSourceDirs(testDir);
 
   for (const dir of alternates) {
-    const candidate = sourceFiles.find(
-      (sf) => sf.relativePath === join(dir, sourceName).replace(/\\/g, "/")
-    );
+    const candidate = sourceIndex.byRelPath.get(join(dir, sourceName).replace(/\\/g, "/"));
     if (candidate) return { file: candidate, confidence: "medium", method: "directory-search" };
   }
 

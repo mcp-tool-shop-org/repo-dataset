@@ -81,7 +81,7 @@
       "confidence": "low",
       "highWater": null,
       "name": "src",
-      "qualifyingSourceCommits": 7,
+      "qualifyingSourceCommits": 8,
       "rebaseline": null
     }
   ],
@@ -144,8 +144,8 @@
         "path": "SHIP_GATE.md"
       },
       {
-        "commits": 12,
-        "lines": 386,
+        "commits": 13,
+        "lines": 398,
         "path": "atlas/README.md"
       },
       {
@@ -154,18 +154,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 12,
-        "lines": 1384,
+        "commits": 13,
+        "lines": 1412,
         "path": "atlas/page.json"
       },
       {
-        "commits": 12,
-        "lines": 3270,
+        "commits": 13,
+        "lines": 3379,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 12,
-        "lines": 9834,
+        "commits": 13,
+        "lines": 9968,
         "path": "atlas/structure.json"
       },
       {
@@ -365,6 +365,11 @@
       },
       {
         "commits": 1,
+        "lines": 246,
+        "path": "src/tests/visual/wave-g22-sdlab-holdouts.test.ts"
+      },
+      {
+        "commits": 1,
         "lines": 173,
         "path": "src/tests/wave-g15-remediation.test.ts"
       },
@@ -409,8 +414,8 @@
         "path": "src/visual/runner.ts"
       },
       {
-        "commits": 6,
-        "lines": 923,
+        "commits": 7,
+        "lines": 1209,
         "path": "src/visual/scanner.ts"
       },
       {
@@ -424,9 +429,9 @@
     "level": "low",
     "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
   },
-  "generatedAt": "2027-01-02T12:53:41.987Z",
+  "generatedAt": "2027-01-02T15:26:19.717Z",
   "generatedFrom": {
-    "commit": "20d791b6a7b4cbc062e90c9558b5352d92b2c189"
+    "commit": "70e7c029c0783e154330e4f8fe741b6853a36829"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -438,78 +443,50 @@
   },
   "pairs": [
     {
-      "a": ".github/workflows/ci.yml",
-      "b": "atlas/README.md",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": ".github/workflows/ci.yml",
-      "b": "atlas/page.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": ".github/workflows/ci.yml",
-      "b": "atlas/statistics.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
-      "a": ".github/workflows/ci.yml",
-      "b": "atlas/structure.json",
-      "either": 14,
-      "shared": 7,
-      "strength": 0.5
-    },
-    {
       "a": "atlas/README.md",
       "b": "atlas/page.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/README.md",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/statistics.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/page.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     },
     {
       "a": "atlas/statistics.json",
       "b": "atlas/structure.json",
-      "either": 9,
-      "shared": 9,
+      "either": 10,
+      "shared": 10,
       "strength": 1
     }
   ],
   "parameters": {
-    "appliedChangesetLimit": 37,
+    "appliedChangesetLimit": 37.25,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -518,16 +495,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "both",
-    "headDate": "2027-01-02T04:25:46-05:00",
-    "inScopeFiles": 148,
+    "headDate": "2027-01-02T07:57:53-05:00",
+    "inScopeFiles": 149,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 21,
+    "qualifyingCommits": 22,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-07-06T09:25:46.000Z",
+    "since": "2026-07-06T12:57:53.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

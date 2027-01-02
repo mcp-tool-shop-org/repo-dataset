@@ -1087,6 +1087,7 @@
             "getHeadSha",
             "gitClone",
             "gitDiff",
+            "gitDiffBatch",
             "gitLog",
             "isGitRepo"
           ],
@@ -1107,37 +1108,42 @@
               "line": 63
             },
             {
+              "in": "gitDiffBatch",
+              "kind": "catch",
+              "line": 116
+            },
+            {
               "in": "gitDiff",
               "kind": "catch",
-              "line": 86
+              "line": 143
             },
             {
               "in": "isAllowedCloneUrl",
               "kind": "catch",
-              "line": 106
+              "line": 163
             },
             {
               "in": "gitClone",
               "kind": "throw",
-              "line": 116
+              "line": 173
             },
             {
               "in": "gitClone",
               "kind": "throw",
-              "line": 124
+              "line": 181
             },
             {
               "in": "gitClone",
               "kind": "catch",
-              "line": 135
+              "line": 192
             },
             {
               "in": "gitClone",
               "kind": "throw",
-              "line": 136
+              "line": 193
             }
           ],
-          "hash": "869eed5851b5db7fb55b62c5d00331ffe081801c2cc9c0063e5d10328e4ef373",
+          "hash": "bf9522bfe1354eeb6a37478c6164c7e049004307238dce5b12422783c5b243ec",
           "importsFiles": [
             "src/errors.ts",
             "src/types.ts"
@@ -1217,7 +1223,7 @@
           "path": "src/extractors/code.ts"
         },
         {
-          "hash": "c37183b85a8bb97c76952aece4d681ac8ffece7454e07644a416a833a39bd6e7",
+          "hash": "ba855cdb140ce93518156248d875f6fd7713d9ce97aa283028157a71cee88522",
           "importOrder": [
             "src/discovery/git.ts",
             "src/discovery/filters.ts",
@@ -1295,17 +1301,19 @@
         },
         {
           "exports": [
+            "buildSourceFileIndex",
             "matchImportsToSources",
-            "parseFileImports"
+            "parseFileImports",
+            "parseImportsFromContent"
           ],
           "failurePaths": [
             {
               "in": "parseFileImports",
               "kind": "catch",
-              "line": 24
+              "line": 58
             }
           ],
-          "hash": "b2d6e623006f47209d1bdee26f5d2c5f4bcca5ea419f08caa94b90dda1efafb2",
+          "hash": "fd386857f79b36a3dc0da90bb3458bcb4cdb64cb5b41278f2383e2f2b0c5f014",
           "importsFiles": [
             "src/types.ts"
           ],
@@ -1341,10 +1349,15 @@
             {
               "in": "extract",
               "kind": "catch",
-              "line": 39
+              "line": 42
+            },
+            {
+              "in": "extract",
+              "kind": "catch",
+              "line": 61
             }
           ],
-          "hash": "f17e8d192cf005e35cb491c75c51219ef7d6de0e2dd384810d4e89a2de48775f",
+          "hash": "721188ed22df9622edd7f89dc5a07251ebd3770b899955e249cd74dd5f80accb",
           "importOrder": [
             "src/pipeline/tokens.ts",
             "src/extractors/imports.ts",
@@ -1490,7 +1503,7 @@
           "path": "src/pipeline/balance.ts"
         },
         {
-          "hash": "6569e0686043d6e768bc86835531510c0e1aeb20d5603a0f70af6146e65594e3",
+          "hash": "3a5af5a61646f4c95fab169fab705ec5ae03b74b6b0c8b9c491daf61d0c296a6",
           "importsFiles": [
             "src/types.ts"
           ],
@@ -2328,6 +2341,31 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "d2a00f2131a99aae0ab5e05062a70baed02cf63fd9ab8de12020352495d065b2",
+          "importOrder": [
+            "src/pipeline/dedup.ts",
+            "src/extractors/imports.ts",
+            "src/extractors/tests.ts",
+            "src/extractors/commits.ts",
+            "src/discovery/git.ts",
+            "src/discovery/scanner.ts",
+            "src/visual/extractors.ts",
+            "src/types.ts"
+          ],
+          "importsFiles": [
+            "src/discovery/git.ts",
+            "src/discovery/scanner.ts",
+            "src/extractors/commits.ts",
+            "src/extractors/imports.ts",
+            "src/extractors/tests.ts",
+            "src/pipeline/dedup.ts",
+            "src/types.ts",
+            "src/visual/extractors.ts"
+          ],
+          "path": "src/tests/wave-g36-perf.test.ts",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "d62c0f7db55ff150c45762601331fda019aa0098cadc0d963a46a5b3b41124a4",
           "path": "src/types.ts"
         },
@@ -2584,10 +2622,10 @@
             {
               "in": "loadDocTexts",
               "kind": "catch",
-              "line": 737
+              "line": 847
             }
           ],
-          "hash": "515bfb54b541e77b4129e1e2d4e55f6b036bd1ed2434775dd48d20116b033595",
+          "hash": "1aeeb51322053954ef556b54621c81e34f3bdfe5139368bcfe8de9ecf95fb0c8",
           "importsFiles": [
             "src/types.ts",
             "src/visual/splits.ts"
@@ -3119,7 +3157,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 17,
+          "reads": 24,
           "where": [
             "caller"
           ],
@@ -3161,10 +3199,10 @@
           "writes": 0
         }
       ],
-      "outsideReads": 22,
+      "outsideReads": 29,
       "outsideWrites": 9,
       "role": "code",
-      "testedBy": 36,
+      "testedBy": 37,
       "unresolvedSites": 0
     }
   ],
@@ -3353,7 +3391,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 80
+          "files": 81
         }
       ],
       "readers": [],
@@ -3690,7 +3728,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 80
+          "files": 81
         }
       ],
       "readers": [],
@@ -3910,8 +3948,8 @@
   "edges": [],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "20d791b6a7b4cbc062e90c9558b5352d92b2c189",
-    "tracked": 143
+    "commit": "70e7c029c0783e154330e4f8fe741b6853a36829",
+    "tracked": 144
   },
   "landings": [
     {
@@ -4287,7 +4325,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 54,
+  "testFiles": 55,
   "testsNotRun": [
     "src/tests/balance.test.ts",
     "src/tests/cli.test.ts",
@@ -4324,7 +4362,8 @@
     "src/tests/visual/scanner.test.ts",
     "src/tests/visual/sdlab-isolation.test.ts",
     "src/tests/visual/wave-g22-sdlab-holdouts.test.ts",
-    "src/tests/wave-g15-remediation.test.ts"
+    "src/tests/wave-g15-remediation.test.ts",
+    "src/tests/wave-g36-perf.test.ts"
   ],
   "unassigned": []
 }
