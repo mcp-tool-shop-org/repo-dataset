@@ -481,7 +481,7 @@
       "unresolvedSites": 0
     },
     {
-      "dynamicReads": 8,
+      "dynamicReads": 9,
       "dynamicSpawns": 2,
       "dynamicSpawnsInTests": 1,
       "dynamicWrites": 0,
@@ -2297,6 +2297,19 @@
           "testFramework": "node --test"
         },
         {
+          "hash": "50d0bbe9521cb1a35bd1db103d947c7d295598e7142a87b43394127ffe96ab38",
+          "importOrder": [
+            "src/visual/scanner.ts",
+            "src/visual/runner.ts"
+          ],
+          "importsFiles": [
+            "src/visual/runner.ts",
+            "src/visual/scanner.ts"
+          ],
+          "path": "src/tests/visual/wave-g22-sdlab-holdouts.test.ts",
+          "testFramework": "node --test"
+        },
+        {
           "hash": "a827f8a0704a72f9feff9f431ea649fca7bade78ef8eddf4a71053ca2209530b",
           "importOrder": [
             "src/visual/image.ts",
@@ -2898,121 +2911,173 @@
             {
               "in": "hasSdlabMetadata",
               "kind": "catch",
-              "line": 191
+              "line": 194
             },
             {
-              "in": "resolveSdlabImagePath",
+              "in": "resolveSdlabParentRoot",
               "kind": "catch",
               "line": 227
             },
             {
-              "in": "loadSdlabMetadata",
+              "in": "resolveSdlabParentRoot",
               "kind": "catch",
-              "line": 243
+              "line": 236
             },
             {
-              "in": "loadSdlabMetadata",
+              "in": "resolveSdlabParentRoot",
+              "kind": "catch",
+              "line": 244
+            },
+            {
+              "in": "resolveSdlabImagePath",
               "kind": "catch",
               "line": 283
             },
             {
-              "in": "loadSplits",
+              "in": "loadSdlabMetadata",
               "kind": "catch",
-              "line": 311
+              "line": 303
+            },
+            {
+              "in": "loadSdlabMetadata",
+              "kind": "catch",
+              "line": 343
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "catch",
+              "line": 420
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "throw",
+              "line": 422
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "throw",
+              "line": 429
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "catch",
+              "line": 439
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "throw",
+              "line": 440
+            },
+            {
+              "in": "loadSealedHoldouts",
+              "kind": "throw",
+              "line": 449
+            },
+            {
+              "in": "collectSplitJsonlFiles",
+              "kind": "catch",
+              "line": 484
             },
             {
               "in": "loadSplits",
               "kind": "catch",
-              "line": 318
+              "line": 543
             },
             {
               "in": "loadSplits",
               "kind": "catch",
-              "line": 336
+              "line": 554
             },
             {
               "in": "loadSplits",
               "kind": "catch",
-              "line": 359
+              "line": 575
             },
             {
               "in": "scanAssets",
               "kind": "catch",
-              "line": 381
+              "line": 597
             },
             {
               "in": "loadRecords",
               "kind": "catch",
-              "line": 433
+              "line": 649
             },
             {
               "in": "loadRecords",
               "kind": "catch",
-              "line": 440
+              "line": 656
             },
             {
               "in": "loadRecords",
               "kind": "catch",
-              "line": 479
+              "line": 695
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 674
+              "line": 890
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 681
+              "line": 897
             },
             {
               "in": "loadComparisons",
               "kind": "catch",
-              "line": 740
+              "line": 956
             },
             {
               "in": "scanRootCanonJson",
               "kind": "catch",
-              "line": 772
+              "line": 988
             },
             {
               "in": "scanRootCanonJson",
               "kind": "catch",
-              "line": 787
+              "line": 1003
             },
             {
               "in": "scanCanonDir",
               "kind": "catch",
-              "line": 808
+              "line": 1024
             },
             {
               "in": "scanCanonDir",
               "kind": "catch",
-              "line": 815
+              "line": 1031
             },
             {
               "in": "scanCanonDir",
               "kind": "catch",
-              "line": 839
+              "line": 1055
             },
             {
               "in": "validateAssetImages",
               "kind": "catch",
-              "line": 907
+              "line": 1124
             },
             {
               "in": "tryRealpathNearest",
               "kind": "catch",
-              "line": 959
+              "line": 1176
             },
             {
               "in": "isInsideRepo",
               "kind": "catch",
-              "line": 989
+              "line": 1211
             }
           ],
-          "hash": "a51883e1ebddb09d0472b4fb1327c68109d1855c53e65ee9481d5df7693b93a2",
+          "hash": "de19c4f0b401c69338ef01b597e951241a4f11c871a35876ad2ad851f401fcda",
+          "importOrder": [
+            "src/types.ts",
+            "src/errors.ts",
+            "src/visual/image.ts",
+            "src/visual/splits.ts"
+          ],
           "importsFiles": [
+            "src/errors.ts",
             "src/types.ts",
             "src/visual/image.ts",
             "src/visual/splits.ts"
@@ -3054,7 +3119,7 @@
       "origin": "authored",
       "outsidePlaces": [
         {
-          "reads": 16,
+          "reads": 17,
           "where": [
             "caller"
           ],
@@ -3096,10 +3161,10 @@
           "writes": 0
         }
       ],
-      "outsideReads": 21,
+      "outsideReads": 22,
       "outsideWrites": 9,
       "role": "code",
-      "testedBy": 35,
+      "testedBy": 36,
       "unresolvedSites": 0
     }
   ],
@@ -3288,7 +3353,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "readers": [],
@@ -3625,7 +3690,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 79
+          "files": 80
         }
       ],
       "readers": [],
@@ -3845,8 +3910,8 @@
   "edges": [],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "5e591fa7a1209ddbc159bc4a79433c2e2f02e6a0",
-    "tracked": 142
+    "commit": "20d791b6a7b4cbc062e90c9558b5352d92b2c189",
+    "tracked": 143
   },
   "landings": [
     {
@@ -4222,7 +4287,7 @@
   ],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 53,
+  "testFiles": 54,
   "testsNotRun": [
     "src/tests/balance.test.ts",
     "src/tests/cli.test.ts",
@@ -4258,6 +4323,7 @@
     "src/tests/visual/runner.test.ts",
     "src/tests/visual/scanner.test.ts",
     "src/tests/visual/sdlab-isolation.test.ts",
+    "src/tests/visual/wave-g22-sdlab-holdouts.test.ts",
     "src/tests/wave-g15-remediation.test.ts"
   ],
   "unassigned": []

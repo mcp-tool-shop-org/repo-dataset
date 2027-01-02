@@ -4,11 +4,13 @@ import { readdir, stat, lstat, readFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join, dirname, extname, basename, relative, resolve, isAbsolute } from "node:path";
 import type { AssetRecord, AssetImageInfo, ComparisonRecord, VisualRepoInfo, FileEntry, CanonAssertion } from "../types.js";
+import { RepoDatasetError } from "../errors.js";
 import { loadImage } from "./image.js";
 import {
   computeVisualYield,
   extractSplitAndHoldoutFromRecord,
   inferSplitFromPath,
+  isEvalSplit,
   isHoldoutSplit,
   normalizeSplitName,
 } from "./splits.js";
@@ -137,13 +139,14 @@ export async function scanVisualRepo(repoPath: string, options: ScanOptions = {}
   const rubricDocs: FileEntry[] = [];
 
   const isSdlabExport = await hasSdlabMetadata(repoPath);
+  const sdlabParentRoot = isSdlabExport ? await resolveSdlabParentRoot(repoPath) : null;
 
   if (isSdlabExport) {
     // Frozen sdlab export package: metadata.jsonl is the authoritative inclusion list,
-    // and symlinked images are resolved safely inside the export root.
-    await loadSdlabMetadata(repoPath, assets);
+    // and symlinked images are resolved safely inside the export root (or parent sdlab project).
+    await loadSdlabMetadata(repoPath, assets, sdlabParentRoot);
     if (validateImages) {
-      await validateAssetImages(repoPath, assets, embed, true);
+      await validateAssetImages(repoPath, assets, embed, true, sdlabParentRoot);
     }
   } else {
     // Standard visual repo: scan for image assets (skipping symlinks) and merge records/
@@ -193,10 +196,63 @@ async function hasSdlabMetadata(repoPath: string): Promise<boolean> {
   }
 }
 
+const SDLAB_PROJECT_MARKERS = [
+  "project.json",
+  "config.json",
+  "constitution.json",
+  "rubric.json",
+  "records",
+  "splits",
+  "assets",
+];
+
+/**
+ * When scanning a `style-dataset-lab` export at `<projectRoot>/exports/<exportId>`,
+ * locate the parent project directory so default relative symlinks under `images/`
+ * remain contained within the parent project while rejecting escapes outside it.
+ */
+async function resolveSdlabParentRoot(repoPath: string): Promise<string | null> {
+  const resolvedRepo = resolve(repoPath);
+  const exportsParent = dirname(resolvedRepo);
+  if (basename(exportsParent).toLowerCase() !== "exports") {
+    return null;
+  }
+
+  const manifestPath = join(resolvedRepo, "manifest.json");
+  try {
+    const manifestStat = await lstat(manifestPath);
+    if (manifestStat.isSymbolicLink() || !manifestStat.isFile()) return null;
+    const parsed = asRecord(JSON.parse(await readFile(manifestPath, "utf-8")));
+    if (!parsed) return null;
+  } catch (err: unknown) {
+    if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") return null;
+  }
+
+  const projectRoot = dirname(exportsParent);
+  if (projectRoot === exportsParent) return null;
+  try {
+    const rootStat = await lstat(projectRoot);
+    if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) return null;
+  } catch {
+    return null;
+  }
+
+  for (const marker of SDLAB_PROJECT_MARKERS) {
+    try {
+      const st = await lstat(join(projectRoot, marker));
+      if (!st.isSymbolicLink()) return projectRoot;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
 async function resolveSdlabImagePath(
   repoPath: string,
   id: string,
   rawAssetPath: string | undefined,
+  extraAllowedRoot: string | null = null,
 ): Promise<string> {
   const candidates: string[] = [];
   const normalizedRaw = rawAssetPath ? rawAssetPath.replace(/\\/g, "/") : "";
@@ -220,7 +276,7 @@ async function resolveSdlabImagePath(
   for (const candidate of candidates) {
     if (seen.has(candidate)) continue;
     seen.add(candidate);
-    if (!isInsideRepo(repoPath, candidate)) continue;
+    if (!isInsideRepo(repoPath, candidate, extraAllowedRoot)) continue;
     try {
       const st = await stat(join(repoPath, candidate));
       if (st.isFile()) return candidate;
@@ -229,13 +285,17 @@ async function resolveSdlabImagePath(
     }
   }
 
-  if (normalizedRaw && isInsideRepo(repoPath, normalizedRaw)) {
+  if (normalizedRaw && isInsideRepo(repoPath, normalizedRaw, extraAllowedRoot)) {
     return normalizedRaw;
   }
   return "";
 }
 
-async function loadSdlabMetadata(repoPath: string, assets: AssetRecord[]): Promise<void> {
+async function loadSdlabMetadata(
+  repoPath: string,
+  assets: AssetRecord[],
+  sdlabParentRoot: string | null = null,
+): Promise<void> {
   const metadataPath = join(repoPath, "metadata.jsonl");
   let raw: string;
   try {
@@ -261,7 +321,7 @@ async function loadSdlabMetadata(repoPath: string, assets: AssetRecord[]): Promi
       const id =
         pickString(record.id, record.record_id) ??
         (rawAssetPath ? basename(rawAssetPath, extname(rawAssetPath)) : `row_${i + 1}`);
-      const resolvedPath = await resolveSdlabImagePath(repoPath, id, rawAssetPath);
+      const resolvedPath = await resolveSdlabImagePath(repoPath, id, rawAssetPath, sdlabParentRoot);
       const asset = recordToAsset(record, id, "metadata.jsonl", repoPath);
       asset.asset_path = resolvedPath;
       if (!asset.view && resolvedPath) {
@@ -292,15 +352,187 @@ async function loadSdlabMetadata(repoPath: string, assets: AssetRecord[]): Promi
   }
 }
 
+function extractHoldoutIdsFromJson(parsed: unknown): string[] | null {
+  const rawList = Array.isArray(parsed)
+    ? parsed
+    : (() => {
+        const obj = asRecord(parsed);
+        if (!obj) return null;
+        const candidate = obj.sealed_holdout_ids ?? obj.holdout_ids ?? obj.ids ?? obj.records;
+        return Array.isArray(candidate) ? candidate : null;
+      })();
+  if (!rawList) return null;
+
+  const ids: string[] = [];
+  for (const item of rawList) {
+    if (typeof item === "string" && item.trim().length > 0) {
+      ids.push(item.trim());
+    } else {
+      const rec = asRecord(item);
+      const id = rec ? pickString(rec.record_id, rec.id, rec.asset_id) : undefined;
+      if (id) ids.push(id);
+    }
+  }
+  return ids;
+}
+
+function applySplitAssignment(
+  asset: AssetRecord,
+  splitName: string,
+  markHoldout: boolean,
+  assetsByPath: Map<string, AssetRecord[]>,
+): void {
+  const targets = new Set<AssetRecord>([asset]);
+  if (asset.asset_path) {
+    const normPath = asset.asset_path.replace(/\\/g, "/");
+    for (const sibling of assetsByPath.get(normPath) ?? []) {
+      targets.add(sibling);
+    }
+  }
+
+  for (const target of targets) {
+    const isNewHoldout = markHoldout || isHoldoutSplit(splitName);
+    if (isNewHoldout) {
+      target.holdout = true;
+      target.split = isHoldoutSplit(splitName) ? splitName : (target.split ?? "holdout");
+      continue;
+    }
+    if (target.holdout || isHoldoutSplit(target.split)) continue;
+    if (isEvalSplit(target.split) && !isEvalSplit(splitName)) continue;
+    target.split = splitName;
+  }
+}
+
+async function loadSealedHoldouts(
+  repoPath: string,
+  assetMap: Map<string, AssetRecord>,
+  assetsByPath: Map<string, AssetRecord[]>,
+  detected: Set<string>,
+): Promise<void> {
+  const candidates = [
+    join(repoPath, "sealed-holdouts.json"),
+    join(repoPath, "splits", "sealed-holdouts.json"),
+  ];
+  for (const candidatePath of candidates) {
+    let st;
+    try {
+      st = await lstat(candidatePath);
+    } catch (err: unknown) {
+      if ((err as NodeJS.ErrnoException)?.code === "ENOENT") continue;
+      throw new RepoDatasetError(
+        "HOLDOUT_ISOLATION",
+        `Unable to inspect sealed holdouts file "${relative(repoPath, candidatePath)}"`,
+        "Fix permissions on sealed-holdouts.json so sealed holdouts can be verified.",
+      );
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw new RepoDatasetError(
+        "HOLDOUT_ISOLATION",
+        `Refusing non-regular or symlinked sealed holdouts file "${relative(repoPath, candidatePath)}"`,
+        "Replace sealed-holdouts.json with a regular JSON file inside the repository.",
+      );
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(await readFile(candidatePath, "utf-8"));
+    } catch {
+      throw new RepoDatasetError(
+        "HOLDOUT_ISOLATION",
+        `Malformed JSON in sealed holdouts file "${relative(repoPath, candidatePath)}"`,
+        "Repair sealed-holdouts.json so sealed holdouts cannot leak into training datasets.",
+      );
+    }
+
+    const ids = extractHoldoutIdsFromJson(parsed);
+    if (ids === null) {
+      throw new RepoDatasetError(
+        "HOLDOUT_ISOLATION",
+        `Invalid sealed holdouts schema in "${relative(repoPath, candidatePath)}"`,
+        "Expected a JSON array or an object with sealed_holdout_ids / holdout_ids.",
+      );
+    }
+
+    if (ids.length > 0) {
+      detected.add("holdout");
+      for (const id of ids) {
+        const asset = assetMap.get(id);
+        if (asset) {
+          applySplitAssignment(asset, "holdout", true, assetsByPath);
+        }
+      }
+    }
+  }
+}
+
+function splitPriority(splitName: string): number {
+  if (isHoldoutSplit(splitName)) return 2;
+  if (isEvalSplit(splitName)) return 1;
+  return 0;
+}
+
+async function collectSplitJsonlFiles(
+  repoPath: string,
+  dirPath: string,
+  out: Array<{ fullPath: string; splitName: string }>,
+  maxDepth: number = 4,
+): Promise<void> {
+  if (maxDepth <= 0) return;
+  let entries;
+  try {
+    entries = await readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  entries.sort((a, b) => compareNames(a.name, b.name));
+
+  const dirFiles: Array<{ fullPath: string; splitName: string }> = [];
+  const subdirs: string[] = [];
+
+  for (const entry of entries) {
+    if (entry.name.startsWith(".") || entry.isSymbolicLink()) continue;
+    const fullPath = join(dirPath, entry.name);
+    const relPath = relative(repoPath, fullPath).replace(/\\/g, "/");
+    if (!isInsideRepo(repoPath, relPath)) continue;
+
+    if (entry.isDirectory()) {
+      subdirs.push(fullPath);
+    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) {
+      const splitName = normalizeSplitName(basename(entry.name, ".jsonl"));
+      if (splitName) dirFiles.push({ fullPath, splitName });
+    }
+  }
+
+  dirFiles.sort((a, b) => {
+    const prioDiff = splitPriority(a.splitName) - splitPriority(b.splitName);
+    return prioDiff !== 0 ? prioDiff : compareNames(a.fullPath, b.fullPath);
+  });
+  out.push(...dirFiles);
+
+  for (const subdir of subdirs) {
+    await collectSplitJsonlFiles(repoPath, subdir, out, maxDepth - 1);
+  }
+}
+
 async function loadSplits(repoPath: string, assets: AssetRecord[]): Promise<string[]> {
   const detected = new Set<string>();
   const assetMap = new Map<string, AssetRecord>();
+  const assetsByPath = new Map<string, AssetRecord[]>();
   for (const asset of assets) {
     assetMap.set(asset.id, asset);
+    if (asset.asset_path) {
+      const normPath = asset.asset_path.replace(/\\/g, "/");
+      const list = assetsByPath.get(normPath) ?? [];
+      list.push(asset);
+      assetsByPath.set(normPath, list);
+    }
     const s = normalizeSplitName(asset.split);
     if (s) detected.add(s);
     if (asset.holdout && !s) detected.add("holdout");
   }
+
+  // Always load sealed-holdouts.json (root and splits/) before split files so holdouts fail closed.
+  await loadSealedHoldouts(repoPath, assetMap, assetsByPath, detected);
 
   const splitsDir = join(repoPath, "splits");
   try {
@@ -312,24 +544,10 @@ async function loadSplits(repoPath: string, assets: AssetRecord[]): Promise<stri
     return [...detected].sort(compareNames);
   }
 
-  let entries;
-  try {
-    entries = await readdir(splitsDir, { withFileTypes: true });
-  } catch {
-    return [...detected].sort(compareNames);
-  }
-  entries.sort((a, b) => compareNames(a.name, b.name));
+  const splitFiles: Array<{ fullPath: string; splitName: string }> = [];
+  await collectSplitJsonlFiles(repoPath, splitsDir, splitFiles);
 
-  for (const entry of entries) {
-    if (!entry.name.endsWith(".jsonl")) continue;
-    if (entry.isSymbolicLink() || !entry.isFile()) continue;
-    const splitName = normalizeSplitName(basename(entry.name, ".jsonl"));
-    if (!splitName) continue;
-
-    const fullPath = join(splitsDir, entry.name);
-    const relPath = relative(repoPath, fullPath).replace(/\\/g, "/");
-    if (!isInsideRepo(repoPath, relPath)) continue;
-
+  for (const { fullPath, splitName } of splitFiles) {
     let raw: string;
     try {
       raw = await readFile(fullPath, "utf-8");
@@ -351,10 +569,8 @@ async function loadSplits(repoPath: string, assets: AssetRecord[]): Promise<stri
         hadEntries = true;
         const asset = assetMap.get(recordId);
         if (asset) {
-          asset.split = splitName;
-          if (isHoldoutSplit(splitName) || obj.holdout === true || obj.sealed === true) {
-            asset.holdout = true;
-          }
+          const markHoldout = isHoldoutSplit(splitName) || obj.holdout === true || obj.sealed === true;
+          applySplitAssignment(asset, splitName, markHoldout, assetsByPath);
         }
       } catch {
         continue;
@@ -881,10 +1097,11 @@ async function validateAssetImages(
   assets: AssetRecord[],
   embed: boolean,
   allowSafeSymlinks: boolean = false,
+  extraAllowedRoot: string | null = null,
 ): Promise<void> {
   for (const asset of assets) {
     if (!asset.asset_path) continue;
-    if (!isInsideRepo(repoPath, asset.asset_path)) {
+    if (!isInsideRepo(repoPath, asset.asset_path, allowSafeSymlinks ? extraAllowedRoot : null)) {
       asset.image = { format: "png", width: 0, height: 0, bytes: 0, valid: false, error: "path escapes repository" };
       continue;
     }
@@ -965,8 +1182,8 @@ function tryRealpathNearest(p: string): { real: string; remainder: string[] } | 
   }
 }
 
-/** Returns true if `filePath` resolves inside `root` (cross-platform lexical + canonical symlink guard). */
-export function isInsideRepo(root: string, filePath: string): boolean {
+/** Returns true if `filePath` resolves inside `root` (or `extraAllowedRoot` for sdlab export `images/`). */
+export function isInsideRepo(root: string, filePath: string, extraAllowedRoot: string | null = null): boolean {
   if (!filePath || filePath.includes("\0")) return false;
   // Reject Windows drive-letter paths (e.g. C:\...) and UNC/network paths on all platforms
   if (/^[A-Za-z]:/.test(filePath) || filePath.startsWith("\\\\") || filePath.startsWith("//")) {
@@ -985,7 +1202,12 @@ export function isInsideRepo(root: string, filePath: string): boolean {
     const realTarget = nearest.remainder.length > 0
       ? resolve(nearest.real, ...nearest.remainder)
       : nearest.real;
-    return isLexicallyInside(realRoot, realTarget);
+    if (isLexicallyInside(realRoot, realTarget)) return true;
+    if (extraAllowedRoot && normalized.startsWith("images/")) {
+      const realExtra = realpathSync(resolve(extraAllowedRoot));
+      return isLexicallyInside(realExtra, realTarget);
+    }
+    return false;
   } catch {
     // Root does not exist yet — fall back to lexical check
     return true;
