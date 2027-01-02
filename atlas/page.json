@@ -13,99 +13,71 @@
       "kind": "part",
       "name": "src",
       "partLabel": "src"
+    },
+    {
+      "doors": 2,
+      "importedBy": [],
+      "importedByTests": [],
+      "kind": "part",
+      "name": "site",
+      "partLabel": "the site"
     }
   ],
   "changes": {
     "fileCounts": {
-      "added": 3,
+      "added": 2,
       "assigned": 0,
-      "changed": 21,
+      "changed": 28,
       "moved": 0,
-      "parts": 3,
-      "removed": 4,
+      "parts": 4,
+      "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
         "kind": "door",
-        "sentence": "CI now also runs src/tests/run-all.ts.",
+        "sentence": "CI's push trigger now also names `main`.",
         "subjects": [
-          ".github/workflows/ci.yml",
-          "src/tests/run-all.ts"
+          ".github/workflows/ci.yml"
         ]
       },
       {
         "kind": "door",
-        "sentence": "CI no longer runs src/tests/extractors/code.test.ts, src/tests/extractors/commits.test.ts, src/tests/extractors/docs.test.ts and 11 more.",
+        "sentence": "CI now also runs site/astro.config.mjs and site/src/.",
         "subjects": [
           ".github/workflows/ci.yml",
-          "src/tests/extractors/code.test.ts",
-          "src/tests/extractors/commits.test.ts",
-          "src/tests/extractors/docs.test.ts",
-          "src/tests/extractors/tests.test.ts",
-          "src/tests/validate/content.test.ts",
-          "src/tests/validate/distribution.test.ts",
-          "src/tests/validate/report.test.ts",
-          "src/tests/validate/scoring.test.ts",
-          "src/tests/validate/structural.test.ts",
-          "src/tests/visual/extractors.test.ts",
-          "src/tests/visual/formatters.test.ts",
-          "src/tests/visual/image.test.ts",
-          "src/tests/visual/runner.test.ts",
-          "src/tests/visual/scanner.test.ts"
+          "site/astro.config.mjs",
+          "site/src/"
         ]
       },
       {
         "kind": "door",
-        "sentence": "Publish now also runs src/tests/run-all.ts.",
+        "sentence": "Publish now also starts by hand.",
         "subjects": [
-          ".github/workflows/publish.yml",
-          "src/tests/run-all.ts"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "And 1 more change to a door.",
-        "subjects": []
-      },
-      {
-        "kind": "landing",
-        "sentence": ".github/ is now read by src/tests/extractors/config.test.ts.",
-        "subjects": [
-          ".github/",
-          "src/tests/extractors/config.test.ts"
+          ".github/workflows/publish.yml"
         ]
       },
       {
         "kind": "landing",
-        "sentence": ".github/workflows/ci.yml is now read by src/tests/extractors/config.test.ts.",
-        "subjects": [
-          ".github/workflows/ci.yml",
-          "src/tests/extractors/config.test.ts"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "package.json is now also read by src/tests/extractors/config.test.ts.",
+        "sentence": "package.json is now also read by .github/workflows/publish.yml, src/tests/visual/extractors.test.ts, src/tests/visual/runner.test.ts, src/visual/extractors.ts and src/visual/runner.ts.",
         "subjects": [
           "package.json",
-          "src/tests/extractors/config.test.ts"
+          ".github/workflows/publish.yml",
+          "src/tests/visual/extractors.test.ts",
+          "src/tests/visual/runner.test.ts",
+          "src/visual/extractors.ts",
+          "src/visual/runner.ts"
         ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 3 more new writers and readers of places.",
-        "subjects": []
       },
       {
         "kind": "counts",
-        "sentence": "3 files added, 4 removed and 21 changed content, across 3 parts.",
+        "sentence": "2 files added and 28 changed content, across 4 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "f296bb6c11a6365289b5c0f3409e5646d8faa1fb",
-      "generatedAt": "2026-12-08T18:20:08.977Z"
+      "commit": "bb19119e90322c1ea68be0191f8ffb52f0b53294",
+      "generatedAt": "2026-12-29T09:18:45.821Z"
     },
     "unchanged": false
   },
@@ -114,9 +86,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "bb19119e90322c1ea68be0191f8ffb52f0b53294",
+  "commit": "b76e6d91ff15226942eade4abff5e2832d659161",
   "defaultBranch": "main",
-  "derived": "5 parts, mostly TypeScript (78 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; CI, Deploy site to GitHub Pages, Publish, @mcptoolshop/repo-dataset and repo-dataset each reach 1 part, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
+  "derived": "5 parts, mostly TypeScript (80 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.",
   "doors": [
     {
       "builds": [
@@ -132,15 +104,22 @@
       "pushes": false,
       "reach": [
         {
+          "boundary": "site",
+          "depth": 0,
+          "files": 5
+        },
+        {
           "boundary": "src",
           "depth": 0,
-          "files": 76
+          "files": 78
         }
       ],
       "runs": [
-        "src/tests/run-all.ts"
+        "src/tests/run-all.ts",
+        "site/astro.config.mjs",
+        "site/src/"
       ],
-      "runsCount": 1,
+      "runsCount": 3,
       "runsMore": 0,
       "sends": [
         "uploads coverage to Codecov"
@@ -148,7 +127,7 @@
       "stages": [],
       "triggers": [
         "on a pull request",
-        "on a push touching 10 paths",
+        "on a push to main touching 10 paths",
         "or by hand"
       ]
     },
@@ -199,7 +178,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 76
+          "files": 78
         }
       ],
       "runs": [
@@ -212,7 +191,8 @@
       ],
       "stages": [],
       "triggers": [
-        "when a release is published"
+        "when a release is published",
+        "or by hand"
       ]
     },
     {
@@ -252,7 +232,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 38
+          "files": 39
         }
       ],
       "runs": [
@@ -281,7 +261,7 @@
         {
           "boundary": "src",
           "depth": 0,
-          "files": 38
+          "files": 39
         }
       ],
       "runs": [
@@ -298,12 +278,12 @@
   "duplicatesLead": null,
   "duplicatesNote": [],
   "edges": [],
-  "engine": "1.28.0",
+  "engine": "1.29.0",
   "generated": [],
-  "generatedAt": "2026-12-29T09:18:45.821Z",
+  "generatedAt": "2027-01-02T00:55:11.130Z",
   "limits": [
     "8 reads use paths built at run time and are not named here.",
-    "9 writes and 12 reads go to a path their caller passes, not to this repository.",
+    "9 writes and 15 reads go to a path their caller passes, not to this repository.",
     "5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.",
     "2 commands are built at run time and not followed, 1 of them in tests.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
@@ -343,9 +323,9 @@
   ],
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 51,
+  "testFiles": 52,
   "testedBy": {
-    "src": 33
+    "src": 34
   },
   "testedCodeParts": 1,
   "unnamedWrites": 0,

@@ -8,6 +8,7 @@ import type {
   AssetRecord, ComparisonRecord, VisualRepoInfo, FileEntry, BindingReport, AssetImageInfo,
   VisualSignalType,
 } from "../types.js";
+import { isEvalOrHoldoutAsset, isHoldoutAsset, normalizeSplitName } from "./splits.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTRACTOR_VERSION = (() => {
@@ -66,6 +67,7 @@ interface VisualUnitMetadata {
   comparison_id?: string;
   status?: string;
   faction?: string;
+  split?: string;
   signal_type: string;
   quality_score: number;
   extracted_at: string;
@@ -125,6 +127,7 @@ export function* extractAssetRecords(
   systemPrompt: string
 ): Generator<VisualTrainingUnit> {
   for (const asset of repoInfo.assets) {
+    if (isHoldoutAsset(asset)) continue;
     if (asset.status === "unknown" || asset.status === "wip") continue;
     if (!asset.asset_path) continue;
 
@@ -156,6 +159,7 @@ export function* extractAssetRecords(
           asset_id: asset.id,
           status: asset.status,
           faction: asset.faction || undefined,
+          ...(asset.split && { split: asset.split }),
           signal_type: "style_classification",
           quality_score: qualityScore,
           extracted_at: new Date().toISOString(),
@@ -186,6 +190,7 @@ export function* extractAssetRecords(
           asset_id: asset.id,
           status: asset.status,
           faction: asset.faction || undefined,
+          ...(asset.split && { split: asset.split }),
           signal_type: "style_classification",
           quality_score: borderlineQuality,
           extracted_at: new Date().toISOString(),
@@ -264,6 +269,10 @@ export function* extractComparisons(
 
     const assetA = assetMap.get(cmp.asset_a_id);
     const assetB = assetMap.get(cmp.asset_b_id);
+    if ((assetA && isHoldoutAsset(assetA)) || (assetB && isHoldoutAsset(assetB))) continue;
+    const splitA = normalizeSplitName(assetA?.split);
+    const splitB = normalizeSplitName(assetB?.split);
+    if (splitA && splitB && splitA !== splitB) continue;
     const imgRefA = assetA ? imageRefFromAsset(assetA) : { path: cmp.asset_a_path, format: "png" as const, width: 0, height: 0, bytes: 0, valid: false };
     const imgRefB = assetB ? imageRefFromAsset(assetB) : { path: cmp.asset_b_path, format: "png" as const, width: 0, height: 0, bytes: 0, valid: false };
     const binding = computePreferenceBinding(assetA, assetB, cmp);
@@ -344,8 +353,8 @@ export function* generateSyntheticPairs(
   repoInfo: VisualRepoInfo,
   systemPrompt: string
 ): Generator<{ comparison: ComparisonRecord; units: VisualTrainingUnit[] }> {
-  const approved = repoInfo.assets.filter((a) => a.status === "approved");
-  const rejected = repoInfo.assets.filter((a) => a.status === "rejected");
+  const approved = repoInfo.assets.filter((a) => a.status === "approved" && !isEvalOrHoldoutAsset(a));
+  const rejected = repoInfo.assets.filter((a) => a.status === "rejected" && !isEvalOrHoldoutAsset(a));
 
   // Existing comparison asset IDs to avoid duplicates
   const existingPairs = new Set<string>();
@@ -355,8 +364,10 @@ export function* generateSyntheticPairs(
   }
 
   for (const rej of rejected) {
-    // Find nearest approved by: same faction > same lane > same view > any
-    const match = findNearestApproved(rej, approved);
+    // Only pair within the same split (never mix across splits or leak eval/holdout items)
+    const rejSplit = normalizeSplitName(rej.split);
+    const sameSplitApproved = approved.filter((app) => normalizeSplitName(app.split) === rejSplit);
+    const match = findNearestApproved(rej, sameSplitApproved);
     if (!match) continue;
 
     const pairKey = `${match.id}:${rej.id}`;
@@ -420,6 +431,7 @@ export async function* extractConstitutionLinked(
   if (!canonText && !rubricText) return;
 
   for (const asset of repoInfo.assets) {
+    if (isHoldoutAsset(asset)) continue;
     if (asset.canon_assertions.length === 0) continue;
     if (!asset.asset_path) continue;
 
@@ -470,23 +482,26 @@ export function* extractSetCoherence(
   const groups = new Map<string, AssetRecord[]>();
 
   for (const asset of repoInfo.assets) {
+    if (isHoldoutAsset(asset)) continue;
     if (asset.status === "unknown" || asset.status === "wip") continue;
     if (!asset.asset_path) continue;
 
+    const splitNorm = normalizeSplitName(asset.split);
+    const splitPrefix = splitNorm ? `${splitNorm}:` : "";
     const groupKeys: string[] = [];
 
     if (asset.faction) {
-      groupKeys.push(`faction:${asset.faction}`);
+      groupKeys.push(`${splitPrefix}faction:${asset.faction}`);
     }
     if (asset.lane) {
-      groupKeys.push(`lane:${asset.lane}`);
+      groupKeys.push(`${splitPrefix}lane:${asset.lane}`);
     }
     // Check tags for character/role groupings
     for (const tagKey of ["character", "role", "class"] as const) {
       const values = asset.tags[tagKey];
       if (values && values.length > 0) {
         for (const v of values) {
-          groupKeys.push(`${tagKey}:${v}`);
+          groupKeys.push(`${splitPrefix}${tagKey}:${v}`);
         }
       }
     }

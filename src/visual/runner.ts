@@ -7,9 +7,10 @@ import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { getHeadSha } from "../discovery/git.js";
 import { scanVisualRepo } from "./scanner.js";
+import { filterRepoInfoBySplit, isEvalSplit } from "./splits.js";
 import { extractAssetRecords, extractComparisons, generateSyntheticPairs, extractConstitutionLinked, extractSetCoherence } from "./extractors.js";
 import { getVisualFormatter } from "./formatters.js";
-import type { VisualPipelineConfig, VisualPipelineResult, VisualRepoInfo } from "../types.js";
+import type { SplitIsolationSummary, VisualPipelineConfig, VisualPipelineResult, VisualRepoInfo } from "../types.js";
 import type { VisualTrainingUnit } from "./extractors.js";
 
 /** Extended config with optional fields not yet in types.ts */
@@ -33,6 +34,7 @@ const TOOL_VERSION = (() => {
 
 interface CollectedVisualUnits {
   repoInfo: VisualRepoInfo;
+  splitIsolation: SplitIsolationSummary;
   allUnits: VisualTrainingUnit[];
   balancedUnits: VisualTrainingUnit[];
   droppedIncomplete: number;
@@ -74,9 +76,15 @@ async function collectAndFilterVisualUnits(
 ): Promise<CollectedVisualUnits> {
   // 1. Scan (with image validation + optional embedding)
   if (options.emitLogs) progress(config, "Scanning visual repository...");
-  const repoInfo = await scanVisualRepo(config.repoPath, {
+  const scannedRepoInfo = await scanVisualRepo(config.repoPath, {
     embed: options.embed,
     validateImages: true,
+  });
+
+  // 1b. Enforce strict split/partition/holdout isolation before any extraction or synthetic pairing
+  const { filtered: repoInfo, isolation: splitIsolation } = filterRepoInfoBySplit(scannedRepoInfo, {
+    split: config.split,
+    excludeSplits: config.excludeSplits,
   });
 
   if (options.emitLogs) {
@@ -105,8 +113,8 @@ async function collectAndFilterVisualUnits(
     }
   }
 
-  // Synthetic pairs (from approved/rejected when no explicit comparisons)
-  if (config.generateSyntheticPairs) {
+  // Synthetic pairs (from approved/rejected when no explicit comparisons; never for eval/holdout splits)
+  if (config.generateSyntheticPairs && !isEvalSplit(splitIsolation.activeSplit)) {
     for (const { comparison, units } of generateSyntheticPairs(repoInfo, systemPrompt)) {
       repoInfo.comparisons.push(comparison);
       allUnits.push(...units);
@@ -252,6 +260,7 @@ async function collectAndFilterVisualUnits(
 
   return {
     repoInfo,
+    splitIsolation,
     allUnits,
     balancedUnits,
     droppedIncomplete,
@@ -277,8 +286,19 @@ function buildWarnings(
   dryRun: boolean,
 ): string[] {
   const warnings: string[] = [];
-  const { repoInfo, droppedIncomplete, dedupCount, qualityFilteredCount, resolutionFilteredCount, balancedDroppedCount, minQuality, minRes, maxRes, invalidImages, triangleCompletionRate } = collected;
+  const { repoInfo, splitIsolation, droppedIncomplete, dedupCount, qualityFilteredCount, resolutionFilteredCount, balancedDroppedCount, minQuality, minRes, maxRes, invalidImages, triangleCompletionRate } = collected;
   const suffix = dryRun ? " would be" : "";
+
+  if (splitIsolation.excludedHoldoutAssets > 0) {
+    warnings.push(`Isolated ${splitIsolation.excludedHoldoutAssets} sealed holdout asset(s) from output`);
+  }
+  if (splitIsolation.excludedSplitAssets > 0) {
+    const targetLabel = splitIsolation.activeSplit ?? "train";
+    warnings.push(`Excluded ${splitIsolation.excludedSplitAssets} asset(s) outside target split "${targetLabel}"`);
+  }
+  if (splitIsolation.excludedCrossSplitComparisons > 0) {
+    warnings.push(`Excluded ${splitIsolation.excludedCrossSplitComparisons} cross-split or holdout comparison(s)`);
+  }
 
   if (repoInfo.yield.orphanAssets > 0) {
     warnings.push(`${repoInfo.yield.orphanAssets} orphan assets (no metadata)`);
@@ -414,6 +434,13 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     synthetic_pairs: config.generateSyntheticPairs,
     embedded: config.embed,
     seed: collected.seed,
+    split_isolation: {
+      active_split: collected.splitIsolation.activeSplit,
+      splits_detected: collected.splitIsolation.splitsDetected,
+      excluded_holdout_assets: collected.splitIsolation.excludedHoldoutAssets,
+      excluded_split_assets: collected.splitIsolation.excludedSplitAssets,
+      excluded_cross_split_comparisons: collected.splitIsolation.excludedCrossSplitComparisons,
+    },
     yield: repoInfo.yield,
     binding: {
       triangle_completion_rate: collected.triangleCompletionRate,
@@ -452,6 +479,7 @@ export async function runVisualPipeline(config: VisualPipelineConfigExt): Promis
     outputPath,
     manifestPath,
     imageDir,
+    splitIsolation: collected.splitIsolation,
     warnings,
     trainability,
   };
@@ -505,6 +533,7 @@ export async function inspectVisualPipeline(config: VisualPipelineConfigExt): Pr
     outputPath: "(dry run)",
     manifestPath: null,
     imageDir: null,
+    splitIsolation: collected.splitIsolation,
     warnings,
     trainability,
   };

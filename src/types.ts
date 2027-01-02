@@ -207,6 +207,8 @@ export interface AssetRecord {
   canon_assertions: CanonAssertion[];
   record_path: string | null;
   metadata_confidence: number;
+  split?: string | null;
+  holdout?: boolean;
   image?: AssetImageInfo;
 }
 
@@ -236,6 +238,8 @@ export interface VisualRepoInfo {
   path: string;
   name: string;
   structureTier: "perfect" | "structured" | "partial" | "messy";
+  exportFormat?: "repo" | "sdlab_export";
+  splitsDetected?: string[];
   assets: AssetRecord[];
   comparisons: ComparisonRecord[];
   canonDocs: FileEntry[];
@@ -289,6 +293,16 @@ export interface VisualPipelineConfig {
   maxResolution?: number;
   maxPerTask?: number;
   seed?: number;
+  split?: string;
+  excludeSplits?: string[];
+}
+
+export interface SplitIsolationSummary {
+  activeSplit: string | null;
+  splitsDetected: string[];
+  excludedHoldoutAssets: number;
+  excludedSplitAssets: number;
+  excludedCrossSplitComparisons: number;
 }
 
 // ── Binding integrity (Phase 3) ──
@@ -317,6 +331,7 @@ export interface VisualPipelineResult {
   outputPath: string;
   manifestPath: string | null;
   imageDir: string | null;
+  splitIsolation?: SplitIsolationSummary;
   warnings: string[];
   trainability: "good" | "marginal" | "insufficient";
 }

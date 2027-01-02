@@ -1,35 +1,31 @@
 # repo-dataset: how it works
 
-Mapped at 2026-12-29 from commit bb19119 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit b76e6d9 by Atlas 1.29.0.
 
 ## What this is
 
-5 parts, mostly TypeScript (78 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; CI, Deploy site to GitHub Pages, Publish, @mcptoolshop/repo-dataset and repo-dataset each reach 1 part, and CI is followed because a pull request goes through it. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.
+5 parts, mostly TypeScript (80 files), CSS (2), Astro (1) and JavaScript (1). Work enters through 6 doors; the busiest is CI, which reaches 2 parts. It publishes to npm. It deploys a site to GitHub Pages. People run repo-dataset. People import @mcptoolshop/repo-dataset.
 
-## What changed since 2026-12-08 (f296bb6)
+## What changed since 2026-12-29 (bb19119)
 
-- CI now also runs src/tests/run-all.ts.
-- CI no longer runs src/tests/extractors/code.test.ts, src/tests/extractors/commits.test.ts, src/tests/extractors/docs.test.ts and 11 more.
-- Publish now also runs src/tests/run-all.ts.
-- And 1 more change to a door.
-- .github/ is now read by src/tests/extractors/config.test.ts.
-- .github/workflows/ci.yml is now read by src/tests/extractors/config.test.ts.
-- package.json is now also read by src/tests/extractors/config.test.ts.
-- And 3 more new writers and readers of places.
-- 3 files added, 4 removed and 21 changed content, across 3 parts.
+- CI's push trigger now also names `main`.
+- CI now also runs site/astro.config.mjs and site/src/.
+- Publish now also starts by hand.
+- package.json is now also read by .github/workflows/publish.yml, src/tests/visual/extractors.test.ts, src/tests/visual/runner.test.ts, src/visual/extractors.ts and src/visual/runner.ts.
+- 2 files added and 28 changed content, across 4 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request; on a push touching 10 paths; or by hand. Runs src/tests/run-all.ts; builds src/.
+1. **CI.** On a pull request; on a push to main touching 10 paths; or by hand. Runs src/tests/run-all.ts, site/astro.config.mjs and site/src/; builds src/.
 2. **Deploy site to GitHub Pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
-3. **Publish.** When a release is published. Runs src/tests/run-all.ts; builds src/.
+3. **Publish.** When a release is published; or by hand. Runs src/tests/run-all.ts; builds src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`47 12 * * 4`), Thursday at 12:47 UTC; or by hand. Runs no file this map can see.
 5. **@mcptoolshop/repo-dataset** (the package people import). Loads src/index.ts.
 6. **repo-dataset** (a command people run). Runs src/cli.ts.
 
 ## What happens through CI
 
-1. The workflow runs src/tests/run-all.ts in src; it builds src/ in src.
+1. The workflow runs site/astro.config.mjs and site/src/ in the site and src/tests/run-all.ts in src; it builds src/ in src.
 2. It uploads coverage to Codecov.
 
 ## Who reads the results
@@ -51,6 +47,7 @@ CI writes nothing this map can see.
 ## What breaks what
 
 - **src** is imported by no other part and sits on the path of 4 doors.
+- **the site** is imported by no other part and sits on the path of 2 doors.
 
 ## What tends to change together
 
@@ -89,7 +86,7 @@ Beside the path, src/pipeline/runner.ts also calls src/discovery/git.ts, src/ext
 ## What this map cannot see
 
 - 8 reads use paths built at run time and are not named here.
-- 9 writes and 12 reads go to a path their caller passes, not to this repository.
+- 9 writes and 15 reads go to a path their caller passes, not to this repository.
 - 5 reads go to the directory the command is run in (.github/, package-lock.json, package.json and 2 more places), not to this repository.
 - 2 commands are built at run time and not followed, 1 of them in tests.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.

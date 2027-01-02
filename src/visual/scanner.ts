@@ -3,8 +3,15 @@
 import { readdir, stat, lstat, readFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join, dirname, extname, basename, relative, resolve, isAbsolute } from "node:path";
-import type { AssetRecord, AssetImageInfo, ComparisonRecord, VisualRepoInfo, ExtractionYield, FileEntry, CanonAssertion } from "../types.js";
+import type { AssetRecord, AssetImageInfo, ComparisonRecord, VisualRepoInfo, FileEntry, CanonAssertion } from "../types.js";
 import { loadImage } from "./image.js";
+import {
+  computeVisualYield,
+  extractSplitAndHoldoutFromRecord,
+  inferSplitFromPath,
+  isHoldoutSplit,
+  normalizeSplitName,
+} from "./splits.js";
 
 /** Extended assertion shape preserving both legacy and style-dataset-lab fields. */
 interface NormalizedCanonAssertion {
@@ -21,6 +28,7 @@ const EXCLUDED_ASSET_DIRS = new Set([
   "node_modules",
   "records",
   "comparisons",
+  "splits",
   ".git",
   "exports",
   "dataset-output",
@@ -128,16 +136,26 @@ export async function scanVisualRepo(repoPath: string, options: ScanOptions = {}
   const canonDocs: FileEntry[] = [];
   const rubricDocs: FileEntry[] = [];
 
-  // Scan for image assets
-  await scanAssets(repoPath, repoPath, assets);
+  const isSdlabExport = await hasSdlabMetadata(repoPath);
 
-  // Validate/embed images
-  if (validateImages) {
-    await validateAssetImages(repoPath, assets, embed);
+  if (isSdlabExport) {
+    // Frozen sdlab export package: metadata.jsonl is the authoritative inclusion list,
+    // and symlinked images are resolved safely inside the export root.
+    await loadSdlabMetadata(repoPath, assets);
+    if (validateImages) {
+      await validateAssetImages(repoPath, assets, embed, true);
+    }
+  } else {
+    // Standard visual repo: scan for image assets (skipping symlinks) and merge records/
+    await scanAssets(repoPath, repoPath, assets);
+    if (validateImages) {
+      await validateAssetImages(repoPath, assets, embed, false);
+    }
+    await loadRecords(repoPath, assets);
   }
 
-  // Scan for record JSONs
-  await loadRecords(repoPath, assets);
+  // Load split/partition assignments from splits/*.jsonl (if present) and collect detected splits
+  const splitsDetected = await loadSplits(repoPath, assets);
 
   // Scan for comparison JSONs
   await loadComparisons(repoPath, comparisons, assets);
@@ -146,21 +164,206 @@ export async function scanVisualRepo(repoPath: string, options: ScanOptions = {}
   await scanCanonDocs(repoPath, canonDocs, rubricDocs);
 
   // Determine structure tier
-  const structureTier = detectStructureTier(assets, comparisons, canonDocs);
+  const structureTier = detectStructureTier(assets, comparisons, canonDocs, isSdlabExport);
 
   // Compute yield
-  const yieldStats = computeYield(assets, comparisons);
+  const yieldStats = computeVisualYield(assets, comparisons);
 
   return {
     path: repoPath,
     name: basename(repoPath),
     structureTier,
+    exportFormat: isSdlabExport ? "sdlab_export" : "repo",
+    splitsDetected,
     assets,
     comparisons,
     canonDocs,
     rubricDocs,
     yield: yieldStats,
   };
+}
+
+async function hasSdlabMetadata(repoPath: string): Promise<boolean> {
+  const metadataPath = join(repoPath, "metadata.jsonl");
+  try {
+    const st = await lstat(metadataPath);
+    return !st.isSymbolicLink() && st.isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function resolveSdlabImagePath(
+  repoPath: string,
+  id: string,
+  rawAssetPath: string | undefined,
+): Promise<string> {
+  const candidates: string[] = [];
+  const normalizedRaw = rawAssetPath ? rawAssetPath.replace(/\\/g, "/") : "";
+
+  if (normalizedRaw) {
+    const rawExt = extname(normalizedRaw).toLowerCase();
+    if (IMAGE_EXTENSIONS.has(rawExt)) {
+      candidates.push(`images/${id}${rawExt}`);
+    }
+  }
+  for (const ext of IMAGE_EXTENSIONS) {
+    candidates.push(`images/${id}${ext}`);
+  }
+  if (normalizedRaw) {
+    const base = basename(normalizedRaw);
+    if (base) candidates.push(`images/${base}`);
+    candidates.push(normalizedRaw);
+  }
+
+  const seen = new Set<string>();
+  for (const candidate of candidates) {
+    if (seen.has(candidate)) continue;
+    seen.add(candidate);
+    if (!isInsideRepo(repoPath, candidate)) continue;
+    try {
+      const st = await stat(join(repoPath, candidate));
+      if (st.isFile()) return candidate;
+    } catch {
+      continue;
+    }
+  }
+
+  if (normalizedRaw && isInsideRepo(repoPath, normalizedRaw)) {
+    return normalizedRaw;
+  }
+  return "";
+}
+
+async function loadSdlabMetadata(repoPath: string, assets: AssetRecord[]): Promise<void> {
+  const metadataPath = join(repoPath, "metadata.jsonl");
+  let raw: string;
+  try {
+    raw = await readFile(metadataPath, "utf-8");
+  } catch {
+    return;
+  }
+
+  const lines = raw.split(/\r?\n/);
+  let malformedCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
+    if (!line) continue;
+    try {
+      const parsed: unknown = JSON.parse(line);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        malformedCount++;
+        continue;
+      }
+      const record = parsed as Record<string, unknown>;
+      const rawAssetPath = pickString(record.asset_path, asRecord(record.canon)?.asset_path);
+      const id =
+        pickString(record.id, record.record_id) ??
+        (rawAssetPath ? basename(rawAssetPath, extname(rawAssetPath)) : `row_${i + 1}`);
+      const resolvedPath = await resolveSdlabImagePath(repoPath, id, rawAssetPath);
+      const asset = recordToAsset(record, id, "metadata.jsonl", repoPath);
+      asset.asset_path = resolvedPath;
+      if (!asset.view && resolvedPath) {
+        asset.view = inferViewFromFilename(basename(resolvedPath));
+      }
+      if (asset.status === "unknown" && rawAssetPath) {
+        const inferred = inferStatusFromPath(rawAssetPath.replace(/\\/g, "/"));
+        if (inferred) {
+          asset.status = inferred;
+          asset.status_source = "folder";
+        }
+      }
+      if (!asset.split && rawAssetPath) {
+        const pathSplit = inferSplitFromPath(rawAssetPath);
+        if (pathSplit.split) asset.split = pathSplit.split;
+        if (pathSplit.holdout) asset.holdout = true;
+      }
+      assets.push(asset);
+    } catch {
+      malformedCount++;
+    }
+  }
+
+  assets.sort((a, b) => compareNames(a.id, b.id));
+
+  if (malformedCount > 0) {
+    process.stderr.write(`Warning: Skipped ${malformedCount} malformed line(s) in metadata.jsonl\n`);
+  }
+}
+
+async function loadSplits(repoPath: string, assets: AssetRecord[]): Promise<string[]> {
+  const detected = new Set<string>();
+  const assetMap = new Map<string, AssetRecord>();
+  for (const asset of assets) {
+    assetMap.set(asset.id, asset);
+    const s = normalizeSplitName(asset.split);
+    if (s) detected.add(s);
+    if (asset.holdout && !s) detected.add("holdout");
+  }
+
+  const splitsDir = join(repoPath, "splits");
+  try {
+    const dirStat = await lstat(splitsDir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) {
+      return [...detected].sort(compareNames);
+    }
+  } catch {
+    return [...detected].sort(compareNames);
+  }
+
+  let entries;
+  try {
+    entries = await readdir(splitsDir, { withFileTypes: true });
+  } catch {
+    return [...detected].sort(compareNames);
+  }
+  entries.sort((a, b) => compareNames(a.name, b.name));
+
+  for (const entry of entries) {
+    if (!entry.name.endsWith(".jsonl")) continue;
+    if (entry.isSymbolicLink() || !entry.isFile()) continue;
+    const splitName = normalizeSplitName(basename(entry.name, ".jsonl"));
+    if (!splitName) continue;
+
+    const fullPath = join(splitsDir, entry.name);
+    const relPath = relative(repoPath, fullPath).replace(/\\/g, "/");
+    if (!isInsideRepo(repoPath, relPath)) continue;
+
+    let raw: string;
+    try {
+      raw = await readFile(fullPath, "utf-8");
+    } catch {
+      continue;
+    }
+
+    const lines = raw.split(/\r?\n/);
+    let hadEntries = false;
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      try {
+        const parsed: unknown = JSON.parse(trimmed);
+        const obj = asRecord(parsed);
+        if (!obj) continue;
+        const recordId = pickString(obj.record_id, obj.id, obj.asset_id);
+        if (!recordId) continue;
+        hadEntries = true;
+        const asset = assetMap.get(recordId);
+        if (asset) {
+          asset.split = splitName;
+          if (isHoldoutSplit(splitName) || obj.holdout === true || obj.sealed === true) {
+            asset.holdout = true;
+          }
+        }
+      } catch {
+        continue;
+      }
+    }
+    if (hadEntries) detected.add(splitName);
+  }
+
+  return [...detected].sort(compareNames);
 }
 
 // ── Asset scanning ──
@@ -193,6 +396,7 @@ async function scanAssets(rootPath: string, dirPath: string, assets: AssetRecord
       await scanAssets(rootPath, fullPath, assets, maxDepth - 1);
     } else if (entry.isFile() && isImageFile(entry.name)) {
       const status = inferStatusFromPath(relPath);
+      const { split, holdout } = inferSplitFromPath(relPath);
       const id = basename(entry.name, extname(entry.name));
 
       assets.push({
@@ -212,6 +416,8 @@ async function scanAssets(rootPath: string, dirPath: string, assets: AssetRecord
         canon_assertions: [],
         record_path: null,
         metadata_confidence: status ? 0.6 : 0.2,
+        split,
+        holdout,
       });
     }
   }
@@ -300,11 +506,15 @@ function mergeRecord(asset: AssetRecord, record: Record<string, unknown>, record
     asset.status_source = "record";
   }
 
-  const lane = pickString(record.lane, canon?.lane, taxonomy?.lane);
+  const lane = pickString(record.lane, canon?.lane, taxonomy?.lane, record.detected_lane);
   if (lane) asset.lane = lane;
 
-  const faction = pickString(record.faction, canon?.faction, identity?.faction, taxonomy?.faction);
+  const faction = pickString(record.faction, canon?.faction, identity?.faction, taxonomy?.faction, record.detected_group);
   if (faction) asset.faction = faction;
+
+  const splitInfo = extractSplitAndHoldoutFromRecord(record);
+  if (splitInfo.split) asset.split = splitInfo.split;
+  if (splitInfo.holdout) asset.holdout = true;
 
   const view = pickString(record.view, canon?.view, identity?.view, taxonomy?.view);
   if (view) asset.view = view;
@@ -389,6 +599,9 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
     ? Math.max(0, Math.min(1, judgment.confidence))
     : 0.8;
 
+  const splitInfo = extractSplitAndHoldoutFromRecord(record);
+  const pathSplitInfo = inferSplitFromPath(assetPath);
+
   return {
     id,
     asset_path: assetPath,
@@ -396,8 +609,8 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
       ? (rawStatus as AssetRecord["status"])
       : "unknown",
     status_source: "record",
-    lane: pickString(record.lane, canon?.lane, taxonomy?.lane) ?? null,
-    faction: pickString(record.faction, canon?.faction, identity?.faction, taxonomy?.faction) ?? null,
+    lane: pickString(record.lane, canon?.lane, taxonomy?.lane, record.detected_lane) ?? null,
+    faction: pickString(record.faction, canon?.faction, identity?.faction, taxonomy?.faction, record.detected_group) ?? null,
     view: pickString(record.view, canon?.view, identity?.view, taxonomy?.view) ?? null,
     tags: rawTags ? sanitizeTags(rawTags) : {},
     must_have: asStringArray(record.must_have) ?? asStringArray(canon?.must_have) ?? [],
@@ -414,6 +627,8 @@ function recordToAsset(record: Record<string, unknown>, id: string, recordPath: 
     canon_assertions: normalizeCanonAssertions(rawAssertions, fallbackReviewer),
     record_path: recordPath,
     metadata_confidence: confidence,
+    split: splitInfo.split ?? pathSplitInfo.split,
+    holdout: splitInfo.holdout || pathSplitInfo.holdout,
   };
 }
 
@@ -561,7 +776,8 @@ async function scanMarkdownDir(
 function detectStructureTier(
   assets: AssetRecord[],
   comparisons: ComparisonRecord[],
-  canonDocs: FileEntry[]
+  canonDocs: FileEntry[],
+  isSdlabExport: boolean = false,
 ): "perfect" | "structured" | "partial" | "messy" {
   const hasRecords = assets.some((a) => a.record_path !== null);
   const hasComparisons = comparisons.length > 0;
@@ -569,49 +785,20 @@ function detectStructureTier(
   const hasStatusFolders = assets.some((a) => a.status_source === "folder" && a.status !== "unknown");
 
   if (hasRecords && hasComparisons && hasCanon) return "perfect";
+  if (isSdlabExport && hasRecords) return "structured";
   if (hasStatusFolders && (hasRecords || hasCanon)) return "structured";
   if (hasStatusFolders) return "partial";
   return "messy";
 }
 
-// ── Yield computation ──
-
-function computeYield(assets: AssetRecord[], comparisons: ComparisonRecord[]): ExtractionYield {
-  const total = assets.length;
-  const withRecords = assets.filter((a) => a.record_path !== null).length;
-  const withStatus = assets.filter((a) => a.status !== "unknown").length;
-  const withCanonLinks = assets.filter((a) => a.canon_assertions.length > 0).length;
-
-  const compAssetIds = new Set<string>();
-  for (const c of comparisons) {
-    compAssetIds.add(c.asset_a_id);
-    compAssetIds.add(c.asset_b_id);
-  }
-  const inComparisons = assets.filter((a) => compAssetIds.has(a.id)).length;
-
-  const explicitComps = comparisons.filter((c) => c.source === "human").length;
-  const syntheticComps = comparisons.filter((c) => c.source === "synthetic_status_pair").length;
-
-  const orphan = assets.filter((a) => a.status === "unknown" && !a.record_path).length;
-
-  return {
-    totalAssets: total,
-    assetsWithRecords: withRecords,
-    assetsWithStatus: withStatus,
-    assetsInComparisons: inComparisons,
-    assetsWithCanonLinks: withCanonLinks,
-    orphanAssets: orphan,
-    explicitComparisons: explicitComps,
-    syntheticComparisons: syntheticComps,
-    recordCoverage: total > 0 ? Math.round((withRecords / total) * 100) / 100 : 0,
-    comparisonCoverage: total > 0 ? Math.round((inComparisons / total) * 100) / 100 : 0,
-    wasteRate: total > 0 ? Math.round((orphan / total) * 100) / 100 : 0,
-  };
-}
-
 // ── Image validation ──
 
-async function validateAssetImages(repoPath: string, assets: AssetRecord[], embed: boolean): Promise<void> {
+async function validateAssetImages(
+  repoPath: string,
+  assets: AssetRecord[],
+  embed: boolean,
+  allowSafeSymlinks: boolean = false,
+): Promise<void> {
   for (const asset of assets) {
     if (!asset.asset_path) continue;
     if (!isInsideRepo(repoPath, asset.asset_path)) {
@@ -620,10 +807,19 @@ async function validateAssetImages(repoPath: string, assets: AssetRecord[], embe
     }
     const fullPath = join(repoPath, asset.asset_path);
     try {
-      const st = await lstat(fullPath);
-      if (st.isSymbolicLink() || !st.isFile()) {
-        asset.image = { format: "png", width: 0, height: 0, bytes: 0, valid: false, error: "symlink or non-file skipped" };
-        continue;
+      if (allowSafeSymlinks) {
+        // isInsideRepo already verified canonical realpath containment inside repoPath
+        const st = await stat(fullPath);
+        if (!st.isFile()) {
+          asset.image = { format: "png", width: 0, height: 0, bytes: 0, valid: false, error: "non-file skipped" };
+          continue;
+        }
+      } else {
+        const st = await lstat(fullPath);
+        if (st.isSymbolicLink() || !st.isFile()) {
+          asset.image = { format: "png", width: 0, height: 0, bytes: 0, valid: false, error: "symlink or non-file skipped" };
+          continue;
+        }
       }
     } catch {
       asset.image = { format: "png", width: 0, height: 0, bytes: 0, valid: false, error: "file not found" };

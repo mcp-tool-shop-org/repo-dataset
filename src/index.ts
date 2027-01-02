@@ -40,6 +40,7 @@ export type {
   VisualPipelineResult,
   VisualOutputFormat,
   VisualExtractorName,
+  SplitIsolationSummary,
 } from "./types.js";
 export { scanVisualRepo } from "./visual/scanner.js";
 export { runVisualPipeline, inspectVisualPipeline } from "./visual/runner.js";
